@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Runner Assistant
 
 Personal, offline-first Flutter assistant for a bank credit-card distributor in
@@ -25,3 +26,6 @@ flutter test
 `flutter create .` must not replace `lib/`, `pubspec.yaml` or `analysis_options.yaml`;
 check `git diff` afterwards. If `flutter gen-l10n` changes the generated files, keep the
 regenerated ones (the committed copy was written by hand to mirror the generator).
+=======
+# Smart-Runner
+>>>>>>> 4c722d934f9a7827ac1b0f34fd2e65030c1043bb
