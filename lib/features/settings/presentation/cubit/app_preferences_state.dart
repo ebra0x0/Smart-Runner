@@ -9,10 +9,10 @@ enum AppLanguage {
 
   /// `null` means "let the app resolve it from the device".
   Locale? get locale => switch (this) {
-        AppLanguage.system => null,
-        AppLanguage.arabic => const Locale('ar'),
-        AppLanguage.english => const Locale('en'),
-      };
+    AppLanguage.system => null,
+    AppLanguage.arabic => const Locale('ar'),
+    AppLanguage.english => const Locale('en'),
+  };
 }
 
 class AppPreferencesState {

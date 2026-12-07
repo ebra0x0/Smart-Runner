@@ -8,10 +8,10 @@ class AppConfig {
   const AppConfig({required this.environment});
 
   factory AppConfig.fromBuildMode() => const AppConfig(
-        environment: kReleaseMode
-            ? AppEnvironment.production
-            : AppEnvironment.development,
-      );
+    environment: kReleaseMode
+        ? AppEnvironment.production
+        : AppEnvironment.development,
+  );
 
   final AppEnvironment environment;
 
