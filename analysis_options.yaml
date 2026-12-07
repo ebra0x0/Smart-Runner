@@ -1,16 +1,19 @@
 include: package:flutter_lints/flutter.yaml
 
 analyzer:
-  exclude:
-    - lib/core/localization/generated/**
+    exclude:
+        - lib/core/localization/generated/**
+        - "**/*.g.dart"
+        - lib/core/database/app_database.steps.dart
+        - test/core/database/generated/**
 
 linter:
-  rules:
-    always_declare_return_types: true
-    always_use_package_imports: true
-    avoid_print: true
-    prefer_const_constructors: true
-    prefer_const_declarations: true
-    prefer_final_locals: true
-    prefer_single_quotes: true
-    unawaited_futures: true
+    rules:
+        always_declare_return_types: true
+        always_use_package_imports: true
+        avoid_print: true
+        prefer_const_constructors: true
+        prefer_const_declarations: true
+        prefer_final_locals: true
+        prefer_single_quotes: true
+        unawaited_futures: true
