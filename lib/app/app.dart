@@ -1,0 +1,59 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
+import 'package:smart_runner/core/localization/generated/app_localizations.dart';
+import 'package:smart_runner/core/localization/l10n_extension.dart';
+import 'package:smart_runner/core/localization/locale_resolution.dart';
+import 'package:smart_runner/core/theme/app_theme.dart';
+import 'package:smart_runner/features/settings/presentation/cubit/app_preferences_cubit.dart';
+import 'package:smart_runner/features/settings/presentation/cubit/app_preferences_state.dart';
+
+/// Application root. It receives factories instead of looking things up in a
+/// service locator, and it owns (and disposes) the router and the preferences
+/// cubit it creates.
+class App extends StatefulWidget {
+  const App({
+    required this.createRouter,
+    required this.createPreferences,
+    super.key,
+  });
+
+  final GoRouter Function() createRouter;
+  final AppPreferencesCubit Function() createPreferences;
+
+  @override
+  State<App> createState() => _AppState();
+}
+
+class _AppState extends State<App> {
+  late final GoRouter _router = widget.createRouter();
+
+  @override
+  void dispose() {
+    _router.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocProvider<AppPreferencesCubit>(
+      create: (_) => widget.createPreferences(),
+      child: BlocBuilder<AppPreferencesCubit, AppPreferencesState>(
+        builder: (context, preferences) {
+          return MaterialApp.router(
+            onGenerateTitle: (context) => context.l10n.appTitle,
+            debugShowCheckedModeBanner: false,
+            routerConfig: _router,
+            theme: AppTheme.light(),
+            darkTheme: AppTheme.dark(),
+            themeMode: preferences.themeMode,
+            locale: preferences.language.locale,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            localeResolutionCallback: resolveSupportedLocale,
+          );
+        },
+      ),
+    );
+  }
+}
