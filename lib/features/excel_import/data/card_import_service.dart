@@ -4,32 +4,10 @@ import 'package:drift/drift.dart';
 import 'package:smart_runner/core/database/app_database.dart';
 import 'package:smart_runner/core/database/enums/database_enums.dart';
 import 'package:smart_runner/features/excel_import/data/excel_import_parser.dart';
+import 'package:smart_runner/features/excel_import/domain/entities/import_commit_summary.dart';
+import 'package:smart_runner/features/excel_import/domain/repositories/card_import_repository.dart';
 
-class ImportCommitSummary {
-  const ImportCommitSummary({
-    required this.batchId,
-    required this.totalRows,
-    required this.validRows,
-    required this.invalidRows,
-    required this.duplicateRows,
-    required this.newCards,
-    required this.changedCards,
-    required this.unchangedCards,
-    required this.notInLatestFile,
-  });
-
-  final int batchId;
-  final int totalRows;
-  final int validRows;
-  final int invalidRows;
-  final int duplicateRows;
-  final int newCards;
-  final int changedCards;
-  final int unchangedCards;
-  final int notInLatestFile;
-}
-
-class CardImportService {
+class CardImportService implements CardImportRepository {
   CardImportService({
     required AppDatabase database,
     ExcelImportParser parser = const ExcelImportParser(),
@@ -39,6 +17,7 @@ class CardImportService {
   final AppDatabase _db;
   final ExcelImportParser _parser;
 
+  @override
   Future<ImportCommitSummary> importFile({
     required Uint8List bytes,
     required String fileName,

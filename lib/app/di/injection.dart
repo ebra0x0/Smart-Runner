@@ -7,6 +7,8 @@ import 'package:smart_runner/core/database/app_database.dart';
 import 'package:smart_runner/core/logging/app_logger.dart';
 import 'package:smart_runner/core/logging/developer_logger.dart';
 import 'package:smart_runner/features/excel_import/data/card_import_service.dart';
+import 'package:smart_runner/features/excel_import/domain/repositories/card_import_repository.dart';
+import 'package:smart_runner/features/excel_import/domain/use_cases/import_cards_snapshot.dart';
 import 'package:smart_runner/features/settings/presentation/cubit/app_preferences_cubit.dart';
 
 void configureDependencies(GetIt getIt, AppConfig config) {
@@ -36,7 +38,15 @@ void registerAppDependencies(GetIt getIt) {
     )
     ..registerFactory<GoRouter>(createAppRouter)
     ..registerFactory<AppPreferencesCubit>(AppPreferencesCubit.new)
+    // Concrete service stays registered for existing callers and tests.
+    // New code must depend on CardImportRepository or ImportCardsSnapshot.
     ..registerLazySingleton<CardImportService>(
       () => CardImportService(database: getIt<AppDatabase>()),
+    )
+    ..registerLazySingleton<CardImportRepository>(
+      () => getIt<CardImportService>(),
+    )
+    ..registerFactory<ImportCardsSnapshot>(
+      () => ImportCardsSnapshot(getIt<CardImportRepository>()),
     );
 }

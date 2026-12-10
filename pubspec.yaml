@@ -1,7 +1,7 @@
 name: smart_runner
-description: "A new Flutter project."
+description: "Offline-first personal assistant for bank credit-card distributors in Egypt."
 publish_to: "none"
-version: 0.1.0
+version: 0.1.0+1
 
 environment:
     sdk: ^3.8.1
