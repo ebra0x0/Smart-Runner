@@ -36,6 +36,15 @@ extension CardLabels on AppLocalizations {
     ClosingOutcome.delivered => custodyDelivered,
     ClosingOutcome.returned => custodyReturned,
   };
+
+  String contactOutcomeLabel(ContactOutcome outcome) => switch (outcome) {
+    ContactOutcome.noAnswer => contactNoAnswer,
+    ContactOutcome.phoneOutOfService => contactPhoneOutOfService,
+    ContactOutcome.addressUnclear => contactAddressUnclear,
+    ContactOutcome.locationChanged => contactLocationChanged,
+    ContactOutcome.alternateNumber => contactAlternateNumber,
+    ContactOutcome.newAppointmentRequested => contactNewAppointment,
+  };
 }
 
 String formatDate(DateTime date) {

@@ -134,7 +134,21 @@ layouts beyond bar/rail.
 Provisional because of open Task 1 items: placement of Route, Closing, Import in navigation (OQ-043);
 tab label "Cards" for "Cards / Custody".
 
-## 12. How to add a feature
+## 12. Task 6 follow-ups feature
+
+The Follow-ups feature follows the feature-first structure:
+
+- domain entities and repository contracts for reminders, contact attempts and
+  appointments;
+- Drift-backed repository implementation;
+- Cubit state for the main list and stream subscriptions for Card Details;
+- GetIt registration and a RepositoryProvider in the application root.
+
+The feature reuses Cards search and details infrastructure. Contact and
+appointment operations are local-only and never write company-owned card fields
+or custody/status columns.
+
+## 13. How to add a feature
 
 1. Create `features/<name>/{domain,data,presentation}` as needed (domain first).
 2. Domain: entities and repository interfaces in pure Dart; respect CONFIRMED rules, never

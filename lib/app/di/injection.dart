@@ -10,11 +10,14 @@ import 'package:smart_runner/features/cards/data/drift_cards_repository.dart';
 import 'package:smart_runner/features/cards/domain/repositories/cards_repository.dart';
 import 'package:smart_runner/features/excel_import/data/card_import_service.dart';
 import 'package:smart_runner/features/settings/presentation/cubit/app_preferences_cubit.dart';
+import 'package:smart_runner/features/follow_ups/data/drift_follow_ups_repository.dart';
+import 'package:smart_runner/features/follow_ups/domain/repositories/follow_ups_repository.dart';
 
 void configureDependencies(GetIt getIt, AppConfig config) {
   registerCoreDependencies(getIt, config);
   registerAppDependencies(getIt);
   registerCardsDependencies(getIt);
+  registerFollowUpsDependencies(getIt);
 }
 
 void registerCoreDependencies(GetIt getIt, AppConfig config) {
@@ -56,5 +59,11 @@ void registerCardsDependencies(GetIt getIt) {
       database: getIt<AppDatabase>(),
       logger: getIt<AppLogger>(),
     ),
+  );
+}
+
+void registerFollowUpsDependencies(GetIt getIt) {
+  getIt.registerLazySingleton<FollowUpsRepository>(
+    () => DriftFollowUpsRepository(database: getIt<AppDatabase>()),
   );
 }

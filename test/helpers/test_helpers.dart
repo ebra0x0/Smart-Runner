@@ -7,6 +7,9 @@ import 'package:smart_runner/app/router/app_router.dart';
 import 'package:smart_runner/core/logging/app_logger.dart';
 import 'package:smart_runner/features/cards/domain/repositories/cards_repository.dart';
 import 'package:smart_runner/features/settings/presentation/cubit/app_preferences_cubit.dart';
+import 'package:smart_runner/core/database/enums/database_enums.dart';
+import 'package:smart_runner/features/follow_ups/domain/entities/follow_up.dart';
+import 'package:smart_runner/features/follow_ups/domain/repositories/follow_ups_repository.dart';
 
 import 'fake_cards_repository.dart';
 
@@ -67,15 +70,77 @@ Future<void> pumpApp(
   AppPreferencesCubit? preferences,
   GoRouter Function()? createRouter,
   CardsRepository? cardsRepository,
+  FollowUpsRepository? followUpsRepository,
 }) async {
   final cubit = preferences ?? AppPreferencesCubit();
   final repository = cardsRepository ?? FakeCardsRepository();
+  final followUps = followUpsRepository ?? FakeFollowUpsRepository();
   await tester.pumpWidget(
     App(
       createRouter: createRouter ?? createAppRouter,
       createPreferences: () => cubit,
       createCardsRepository: () => repository,
+      createFollowUpsRepository: () => followUps,
     ),
   );
   await tester.pumpAndSettle();
+}
+
+class FakeFollowUpsRepository implements FollowUpsRepository {
+  @override
+  Stream<List<FollowUpReminder>> watchFollowUps({bool completed = false}) =>
+      Stream.value(const []);
+  @override
+  Stream<List<FollowUpReminder>> watchCardFollowUps(int cardId) =>
+      Stream.value(const []);
+  @override
+  Stream<List<ContactAttemptInfo>> watchContactAttempts(int cardId) =>
+      Stream.value(const []);
+  @override
+  Stream<AppointmentInfo?> watchAppointment(int cardId) => Stream.value(null);
+  @override
+  Future<List<Map<String, Object?>>> searchCards(String searchText) async => [];
+  @override
+  Future<int> createFollowUp({
+    required int cardId,
+    required String title,
+    required DateTime dueAt,
+    String? note,
+  }) async => 1;
+  @override
+  Future<void> updateFollowUp({
+    required int id,
+    required String title,
+    required DateTime dueAt,
+    String? note,
+  }) async {}
+  @override
+  Future<void> completeFollowUp(int id) async {}
+  @override
+  Future<void> deleteFollowUp(int id) async {}
+  @override
+  Future<int> addContactAttempt({
+    required int cardId,
+    required DateTime attemptedAt,
+    required ContactOutcome outcome,
+    String? note,
+    String? learnedPhone,
+    String? learnedAddress,
+  }) async => 1;
+  @override
+  Future<void> addPhone(int cardId, String phone, {String? note}) async {}
+  @override
+  Future<void> addAddress(int cardId, String address, {String? note}) async {}
+  @override
+  Future<void> saveAppointment({
+    required int cardId,
+    required DateTime appointmentDate,
+    required AppointmentSource source,
+    required AppointmentCreatedVia createdVia,
+    required bool isMandatory,
+    String? addressLabel,
+    String? note,
+  }) async {}
+  @override
+  Future<void> deleteAppointment(int cardId) async {}
 }

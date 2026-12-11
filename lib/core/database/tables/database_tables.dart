@@ -163,6 +163,18 @@ class ContactAttempts extends Table {
   TextColumn get learnedAddress => text().nullable()();
 }
 
+class FollowUps extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get cardId => integer().references(Cards, #id)();
+  TextColumn get title => text()();
+  DateTimeColumn get dueAt => dateTime()();
+  TextColumn get note => text().nullable()();
+  BoolColumn get isCompleted => boolean().withDefault(const Constant(false))();
+  DateTimeColumn get completedAt => dateTime().nullable()();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+  DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
+}
+
 class DeliveryAttempts extends Table {
   IntColumn get id => integer().autoIncrement()();
   IntColumn get cardId => integer().references(Cards, #id)();

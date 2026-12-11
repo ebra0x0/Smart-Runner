@@ -850,6 +850,258 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Final: {date}'**
   String cardFinalDate(String date);
+
+  /// No description provided for @followUpSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow-ups'**
+  String get followUpSection;
+
+  /// No description provided for @followUpPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Pending follow-ups'**
+  String get followUpPending;
+
+  /// No description provided for @followUpCompleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Completed'**
+  String get followUpCompleted;
+
+  /// No description provided for @followUpCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Create follow-up'**
+  String get followUpCreate;
+
+  /// No description provided for @followUpEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get followUpEdit;
+
+  /// No description provided for @followUpDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get followUpDelete;
+
+  /// No description provided for @followUpDeleteConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this reminder? It will be removed permanently.'**
+  String get followUpDeleteConfirm;
+
+  /// No description provided for @followUpComplete.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark completed'**
+  String get followUpComplete;
+
+  /// No description provided for @followUpCompletedAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Completed'**
+  String get followUpCompletedAt;
+
+  /// No description provided for @followUpDueAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Due'**
+  String get followUpDueAt;
+
+  /// No description provided for @followUpOverdue.
+  ///
+  /// In en, this message translates to:
+  /// **'Overdue'**
+  String get followUpOverdue;
+
+  /// No description provided for @followUpToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Due today'**
+  String get followUpToday;
+
+  /// No description provided for @followUpUpcoming.
+  ///
+  /// In en, this message translates to:
+  /// **'Upcoming'**
+  String get followUpUpcoming;
+
+  /// No description provided for @followUpEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No follow-up reminders'**
+  String get followUpEmpty;
+
+  /// No description provided for @followUpRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get followUpRetry;
+
+  /// No description provided for @followUpSelectCard.
+  ///
+  /// In en, this message translates to:
+  /// **'Select card'**
+  String get followUpSelectCard;
+
+  /// No description provided for @followUpDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminder description'**
+  String get followUpDescription;
+
+  /// No description provided for @followUpDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Due date'**
+  String get followUpDate;
+
+  /// No description provided for @followUpTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Due time'**
+  String get followUpTime;
+
+  /// No description provided for @followUpNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Note'**
+  String get followUpNote;
+
+  /// No description provided for @followUpSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get followUpSave;
+
+  /// No description provided for @followUpSaving.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving...'**
+  String get followUpSaving;
+
+  /// No description provided for @followUpValidation.
+  ///
+  /// In en, this message translates to:
+  /// **'Select a card and enter a description, date and time.'**
+  String get followUpValidation;
+
+  /// No description provided for @contactHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Contact history'**
+  String get contactHistory;
+
+  /// No description provided for @contactEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No contact attempts'**
+  String get contactEmpty;
+
+  /// No description provided for @contactAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add contact attempt'**
+  String get contactAdd;
+
+  /// No description provided for @contactOutcome.
+  ///
+  /// In en, this message translates to:
+  /// **'Contact outcome'**
+  String get contactOutcome;
+
+  /// No description provided for @contactSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save attempt'**
+  String get contactSave;
+
+  /// No description provided for @contactSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Contact attempt saved'**
+  String get contactSaved;
+
+  /// No description provided for @contactNoAnswer.
+  ///
+  /// In en, this message translates to:
+  /// **'No answer'**
+  String get contactNoAnswer;
+
+  /// No description provided for @contactPhoneOutOfService.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone out of service'**
+  String get contactPhoneOutOfService;
+
+  /// No description provided for @contactAddressUnclear.
+  ///
+  /// In en, this message translates to:
+  /// **'Address unclear'**
+  String get contactAddressUnclear;
+
+  /// No description provided for @contactLocationChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Location changed'**
+  String get contactLocationChanged;
+
+  /// No description provided for @contactAlternateNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Alternate number'**
+  String get contactAlternateNumber;
+
+  /// No description provided for @contactNewAppointment.
+  ///
+  /// In en, this message translates to:
+  /// **'New appointment requested'**
+  String get contactNewAppointment;
+
+  /// No description provided for @phoneAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add phone'**
+  String get phoneAdd;
+
+  /// No description provided for @phoneOptional.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone number (optional)'**
+  String get phoneOptional;
+
+  /// No description provided for @addressAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add local address'**
+  String get addressAdd;
+
+  /// No description provided for @addressOptional.
+  ///
+  /// In en, this message translates to:
+  /// **'New local address (optional)'**
+  String get addressOptional;
+
+  /// No description provided for @appointmentCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Create appointment'**
+  String get appointmentCreate;
+
+  /// No description provided for @appointmentReschedule.
+  ///
+  /// In en, this message translates to:
+  /// **'Reschedule appointment'**
+  String get appointmentReschedule;
+
+  /// No description provided for @appointmentSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Appointment source'**
+  String get appointmentSource;
 }
 
 class _AppLocalizationsDelegate

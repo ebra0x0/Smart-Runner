@@ -60,7 +60,12 @@ GoRouter createAppRouter({
               GoRoute(
                 path: RoutePaths.followUps,
                 name: RouteNames.followUps,
-                builder: (context, state) => const FollowUpsPage(),
+                builder: (context, state) => FollowUpsPage(
+                  onOpenCard: (id) => context.pushNamed(
+                    RouteNames.cardDetails,
+                    pathParameters: {'id': '$id'},
+                  ),
+                ),
               ),
             ],
           ),

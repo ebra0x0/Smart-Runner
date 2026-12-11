@@ -92,3 +92,24 @@ validation. Invalid rows are stored as issues only when the user explicitly
 allows them to be excluded. Existing cards retain locally owned fields and
 the first imported company address. Missing runner-owned cards receive
 `notInLatestFile`; no official lifecycle transition is applied.
+
+## Task 6 local communication data
+
+Schema version 2 adds the `FollowUps` table. Reminders reference `Cards.cardId`,
+store a local due date/time and remain independent of card custody status.
+They are not deleted by Excel reconciliation or card removal.
+
+The existing `Appointments`, `ContactAttempts`, `CardPhones`, and
+`LocalAddresses` tables are reused:
+
+- contact attempts are append-only historical records;
+- learned phones and corrected addresses are inserted as local records;
+- corrected addresses never update `Cards.companyAddressRaw`;
+- appointments keep their source, manual/supervisor creation mode, mandatory
+  flag, date and separate address text.
+
+The migration creates follow-up indexes for card/due-date and
+completion/due-date queries. It also creates a unique appointment index on
+`appointments(cardId)` when existing data has no duplicates. Existing duplicate
+appointment data is not silently deleted and the repository continues to use
+one logical appointment while preserving those rows.

@@ -397,4 +397,132 @@ class AppLocalizationsEn extends AppLocalizations {
   String cardFinalDate(String date) {
     return 'Final: $date';
   }
+
+  @override
+  String get followUpSection => 'Follow-ups';
+
+  @override
+  String get followUpPending => 'Pending follow-ups';
+
+  @override
+  String get followUpCompleted => 'Completed';
+
+  @override
+  String get followUpCreate => 'Create follow-up';
+
+  @override
+  String get followUpEdit => 'Edit';
+
+  @override
+  String get followUpDelete => 'Delete';
+
+  @override
+  String get followUpDeleteConfirm =>
+      'Delete this reminder? It will be removed permanently.';
+
+  @override
+  String get followUpComplete => 'Mark completed';
+
+  @override
+  String get followUpCompletedAt => 'Completed';
+
+  @override
+  String get followUpDueAt => 'Due';
+
+  @override
+  String get followUpOverdue => 'Overdue';
+
+  @override
+  String get followUpToday => 'Due today';
+
+  @override
+  String get followUpUpcoming => 'Upcoming';
+
+  @override
+  String get followUpEmpty => 'No follow-up reminders';
+
+  @override
+  String get followUpRetry => 'Try again';
+
+  @override
+  String get followUpSelectCard => 'Select card';
+
+  @override
+  String get followUpDescription => 'Reminder description';
+
+  @override
+  String get followUpDate => 'Due date';
+
+  @override
+  String get followUpTime => 'Due time';
+
+  @override
+  String get followUpNote => 'Note';
+
+  @override
+  String get followUpSave => 'Save';
+
+  @override
+  String get followUpSaving => 'Saving...';
+
+  @override
+  String get followUpValidation =>
+      'Select a card and enter a description, date and time.';
+
+  @override
+  String get contactHistory => 'Contact history';
+
+  @override
+  String get contactEmpty => 'No contact attempts';
+
+  @override
+  String get contactAdd => 'Add contact attempt';
+
+  @override
+  String get contactOutcome => 'Contact outcome';
+
+  @override
+  String get contactSave => 'Save attempt';
+
+  @override
+  String get contactSaved => 'Contact attempt saved';
+
+  @override
+  String get contactNoAnswer => 'No answer';
+
+  @override
+  String get contactPhoneOutOfService => 'Phone out of service';
+
+  @override
+  String get contactAddressUnclear => 'Address unclear';
+
+  @override
+  String get contactLocationChanged => 'Location changed';
+
+  @override
+  String get contactAlternateNumber => 'Alternate number';
+
+  @override
+  String get contactNewAppointment => 'New appointment requested';
+
+  @override
+  String get phoneAdd => 'Add phone';
+
+  @override
+  String get phoneOptional => 'Phone number (optional)';
+
+  @override
+  String get addressAdd => 'Add local address';
+
+  @override
+  String get addressOptional => 'New local address (optional)';
+
+  @override
+  String get appointmentCreate => 'Create appointment';
+
+  @override
+  String get appointmentReschedule => 'Reschedule appointment';
+
+  @override
+  String get appointmentSource => 'Appointment source';
 }

@@ -395,4 +395,130 @@ class AppLocalizationsAr extends AppLocalizations {
   String cardFinalDate(String date) {
     return 'آخر ميعاد: $date';
   }
+
+  @override
+  String get followUpSection => 'المتابعات';
+
+  @override
+  String get followUpPending => 'متابعات معلّقة';
+
+  @override
+  String get followUpCompleted => 'مكتملة';
+
+  @override
+  String get followUpCreate => 'إنشاء متابعة';
+
+  @override
+  String get followUpEdit => 'تعديل';
+
+  @override
+  String get followUpDelete => 'حذف';
+
+  @override
+  String get followUpDeleteConfirm => 'هل تريد حذف هذه المتابعة نهائيًا؟';
+
+  @override
+  String get followUpComplete => 'تحديد كمكتملة';
+
+  @override
+  String get followUpCompletedAt => 'اكتملت';
+
+  @override
+  String get followUpDueAt => 'موعد الاستحقاق';
+
+  @override
+  String get followUpOverdue => 'متأخرة';
+
+  @override
+  String get followUpToday => 'اليوم';
+
+  @override
+  String get followUpUpcoming => 'قادمة';
+
+  @override
+  String get followUpEmpty => 'لا توجد متابعات';
+
+  @override
+  String get followUpRetry => 'حاول مرة أخرى';
+
+  @override
+  String get followUpSelectCard => 'اختر الكارت';
+
+  @override
+  String get followUpDescription => 'وصف المتابعة';
+
+  @override
+  String get followUpDate => 'تاريخ الاستحقاق';
+
+  @override
+  String get followUpTime => 'وقت الاستحقاق';
+
+  @override
+  String get followUpNote => 'ملاحظة';
+
+  @override
+  String get followUpSave => 'حفظ';
+
+  @override
+  String get followUpSaving => 'جارٍ الحفظ...';
+
+  @override
+  String get followUpValidation => 'اختر كارتًا وأدخل الوصف والتاريخ والوقت.';
+
+  @override
+  String get contactHistory => 'سجل الاتصالات';
+
+  @override
+  String get contactEmpty => 'لا توجد محاولات اتصال';
+
+  @override
+  String get contactAdd => 'إضافة محاولة اتصال';
+
+  @override
+  String get contactOutcome => 'نتيجة الاتصال';
+
+  @override
+  String get contactSave => 'حفظ المحاولة';
+
+  @override
+  String get contactSaved => 'تم حفظ محاولة الاتصال';
+
+  @override
+  String get contactNoAnswer => 'لا يوجد رد';
+
+  @override
+  String get contactPhoneOutOfService => 'التليفون خارج الخدمة';
+
+  @override
+  String get contactAddressUnclear => 'العنوان غير واضح';
+
+  @override
+  String get contactLocationChanged => 'تم تغيير الموقع';
+
+  @override
+  String get contactAlternateNumber => 'رقم بديل';
+
+  @override
+  String get contactNewAppointment => 'تم طلب موعد جديد';
+
+  @override
+  String get phoneAdd => 'إضافة تليفون';
+
+  @override
+  String get phoneOptional => 'رقم التليفون (اختياري)';
+
+  @override
+  String get addressAdd => 'إضافة عنوان محلي';
+
+  @override
+  String get addressOptional => 'عنوان محلي جديد (اختياري)';
+
+  @override
+  String get appointmentCreate => 'إنشاء موعد';
+
+  @override
+  String get appointmentReschedule => 'إعادة جدولة الموعد';
+
+  @override
+  String get appointmentSource => 'مصدر الموعد';
 }

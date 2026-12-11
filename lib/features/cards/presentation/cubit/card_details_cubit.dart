@@ -7,6 +7,8 @@ import 'package:smart_runner/features/cards/domain/usecases/update_card_notes.da
 import 'package:smart_runner/features/cards/domain/usecases/resolve_missing_card.dart';
 import 'package:smart_runner/features/cards/domain/usecases/watch_card_details.dart';
 import 'package:smart_runner/features/cards/presentation/cubit/card_details_state.dart';
+import 'package:smart_runner/core/database/enums/database_enums.dart';
+import 'package:smart_runner/features/follow_ups/domain/repositories/follow_ups_repository.dart';
 
 class CardDetailsCubit extends Cubit<CardDetailsState> {
   CardDetailsCubit({
@@ -14,26 +16,31 @@ class CardDetailsCubit extends Cubit<CardDetailsState> {
     required WatchCardDetails watchDetails,
     required UpdateCardNotes updateNotes,
     required ResolveMissingCard resolveMissingCard,
+    FollowUpsRepository? followUpsRepository,
   }) : _cardId = cardId,
        _watchDetails = watchDetails,
        _updateNotes = updateNotes,
        _resolveMissingCard = resolveMissingCard,
+       _followUpsRepository = followUpsRepository,
        super(const CardDetailsState());
 
   factory CardDetailsCubit.fromRepository(
     CardsRepository repository,
-    int cardId,
-  ) => CardDetailsCubit(
+    int cardId, {
+    FollowUpsRepository? followUpsRepository,
+  }) => CardDetailsCubit(
     cardId: cardId,
     watchDetails: WatchCardDetails(repository),
     updateNotes: UpdateCardNotes(repository),
     resolveMissingCard: ResolveMissingCard(repository),
+    followUpsRepository: followUpsRepository,
   );
 
   final int _cardId;
   final WatchCardDetails _watchDetails;
   final UpdateCardNotes _updateNotes;
   final ResolveMissingCard _resolveMissingCard;
+  final FollowUpsRepository? _followUpsRepository;
   StreamSubscription<CardDetails?>? _sub;
 
   void start() {
@@ -69,6 +76,86 @@ class CardDetailsCubit extends Cubit<CardDetailsState> {
     try {
       await _resolveMissingCard(_cardId, keepInApp: keepInApp);
       return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> addContactAttempt({
+    required ContactOutcome outcome,
+    String? note,
+    String? learnedPhone,
+    String? learnedAddress,
+  }) async {
+    try {
+      await _followUpsRepository?.addContactAttempt(
+        cardId: _cardId,
+        attemptedAt: DateTime.now(),
+        outcome: outcome,
+        note: note,
+        learnedPhone: learnedPhone,
+        learnedAddress: learnedAddress,
+      );
+      return _followUpsRepository != null;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> addPhone(String phone) async {
+    try {
+      await _followUpsRepository?.addPhone(_cardId, phone);
+      return _followUpsRepository != null;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> addAddress(String address) async {
+    try {
+      await _followUpsRepository?.addAddress(_cardId, address);
+      return _followUpsRepository != null;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> saveAppointment({
+    required DateTime date,
+    required AppointmentSource source,
+    required bool isMandatory,
+    String? addressLabel,
+    String? note,
+  }) async {
+    try {
+      await _followUpsRepository?.saveAppointment(
+        cardId: _cardId,
+        appointmentDate: date,
+        source: source,
+        createdVia: AppointmentCreatedVia.manual,
+        isMandatory: isMandatory,
+        addressLabel: addressLabel,
+        note: note,
+      );
+      return _followUpsRepository != null;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> createFollowUp({
+    required String title,
+    required DateTime dueAt,
+    String? note,
+  }) async {
+    try {
+      await _followUpsRepository?.createFollowUp(
+        cardId: _cardId,
+        title: title,
+        dueAt: dueAt,
+        note: note,
+      );
+      return _followUpsRepository != null;
     } catch (_) {
       return false;
     }

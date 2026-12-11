@@ -18,6 +18,7 @@ part 'app_database.g.dart';
     LocalAddresses,
     Appointments,
     ContactAttempts,
+    FollowUps,
     DeliveryAttempts,
     ClosingRecords,
     MessageLogs,
@@ -30,12 +31,48 @@ class AppDatabase extends _$AppDatabase {
     : super(executor ?? openDatabaseConnection());
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
+    onCreate: (m) async {
+      await m.createAll();
+      await _createFollowUpIndexes();
+      await _createAppointmentUniqueIndexIfSafe();
+    },
+    onUpgrade: (m, from, to) async {
+      if (from < 2) {
+        await m.createTable(followUps);
+        await _createFollowUpIndexes();
+        await _createAppointmentUniqueIndexIfSafe();
+      }
+    },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
     },
   );
+
+  Future<void> _createFollowUpIndexes() async {
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_followups_card_due '
+      'ON follow_ups(card_id, due_at)',
+    );
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_followups_completed_due '
+      'ON follow_ups(is_completed, due_at)',
+    );
+  }
+
+  Future<void> _createAppointmentUniqueIndexIfSafe() async {
+    final duplicates = await customSelect(
+      'SELECT card_id FROM appointments '
+      'GROUP BY card_id HAVING COUNT(*) > 1 LIMIT 1',
+    ).get();
+    if (duplicates.isEmpty) {
+      await customStatement(
+        'CREATE UNIQUE INDEX IF NOT EXISTS ux_appointments_card '
+        'ON appointments(card_id)',
+      );
+    }
+  }
 }
