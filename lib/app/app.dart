@@ -1,25 +1,32 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:smart_runner/core/localization/generated/app_localizations.dart';
 import 'package:smart_runner/core/localization/l10n_extension.dart';
 import 'package:smart_runner/core/localization/locale_resolution.dart';
 import 'package:smart_runner/core/theme/app_theme.dart';
+import 'package:smart_runner/features/cards/domain/repositories/cards_repository.dart';
 import 'package:smart_runner/features/settings/presentation/cubit/app_preferences_cubit.dart';
 import 'package:smart_runner/features/settings/presentation/cubit/app_preferences_state.dart';
 
 /// Application root. It receives factories instead of looking things up in a
 /// service locator, and it owns (and disposes) the router and the preferences
 /// cubit it creates.
+///
+/// The cards repository is exposed to the widget tree through a lazy
+/// `RepositoryProvider`: it is only resolved when a Cards screen first needs
+/// it. The repository itself is owned by the DI container.
 class App extends StatefulWidget {
   const App({
     required this.createRouter,
     required this.createPreferences,
+    required this.createCardsRepository,
     super.key,
   });
 
   final GoRouter Function() createRouter;
   final AppPreferencesCubit Function() createPreferences;
+  final CardsRepository Function() createCardsRepository;
 
   @override
   State<App> createState() => _AppState();
@@ -36,23 +43,26 @@ class _AppState extends State<App> {
 
   @override
   Widget build(BuildContext context) {
-    return BlocProvider<AppPreferencesCubit>(
-      create: (_) => widget.createPreferences(),
-      child: BlocBuilder<AppPreferencesCubit, AppPreferencesState>(
-        builder: (context, preferences) {
-          return MaterialApp.router(
-            onGenerateTitle: (context) => context.l10n.appTitle,
-            debugShowCheckedModeBanner: false,
-            routerConfig: _router,
-            theme: AppTheme.light(),
-            darkTheme: AppTheme.dark(),
-            themeMode: preferences.themeMode,
-            locale: preferences.language.locale,
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
-            supportedLocales: AppLocalizations.supportedLocales,
-            localeResolutionCallback: resolveSupportedLocale,
-          );
-        },
+    return RepositoryProvider<CardsRepository>(
+      create: (_) => widget.createCardsRepository(),
+      child: BlocProvider<AppPreferencesCubit>(
+        create: (_) => widget.createPreferences(),
+        child: BlocBuilder<AppPreferencesCubit, AppPreferencesState>(
+          builder: (context, preferences) {
+            return MaterialApp.router(
+              onGenerateTitle: (context) => context.l10n.appTitle,
+              debugShowCheckedModeBanner: false,
+              routerConfig: _router,
+              theme: AppTheme.light(),
+              darkTheme: AppTheme.dark(),
+              themeMode: preferences.themeMode,
+              locale: preferences.language.locale,
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              localeResolutionCallback: resolveSupportedLocale,
+            );
+          },
+        ),
       ),
     );
   }

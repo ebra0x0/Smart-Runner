@@ -75,6 +75,10 @@ Labels: see [BUSINESS_OVERVIEW.md](BUSINESS_OVERVIEW.md#0-labelling-convention).
 | OQ-058 | The fixed list of return reasons. | OPEN | The distributor chooses from a list; the owner will supply it. | Partly (return flow, Closing page) |
 | OQ-059 | Can a bank-branch assignment be undone for a card (and who sees the difference in lists and alerts)? | OPEN | — | No |
 | OQ-060 | Productivity statistics: how many months of history; per-bank view filters; are returned cards counted at closing (assumed yes)? | PARTIALLY RESOLVED (R5) | Counted on the closing day; resets daily; history kept for months; per-bank delivered and returned counts; stored separately, never deleted. Remaining: history length, filters. | No |
+| OQ-061 | `ISSUETXT` holds bank name and card type together (e.g. "Bank, Debit"). Is there a reliable separator or a separate bank column, so the Cards screen can filter by bank and by card type separately? | OPEN | — | No (search covers the text) |
+| OQ-062 | Which custody statuses belong on the Cards screen once delivered / returned / removed cards exist? Delivered cards stay visible until closed and the voucher is handed over (R4, R5). | OPEN | The list currently shows `inCustody` + `notInLatestFile` only. | No |
+| OQ-063 | How should `SorResult` be presented to the distributor, given C-02 (status vs date-time)? | OPEN | Shown as a raw imported value. | No |
+
 
 ## Part 3: Contradictions and data discrepancies (not resolved by choosing one side)
 

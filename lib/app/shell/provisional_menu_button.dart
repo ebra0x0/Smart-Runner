@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:smart_runner/app/router/route_names.dart';
 import 'package:smart_runner/core/localization/l10n_extension.dart';

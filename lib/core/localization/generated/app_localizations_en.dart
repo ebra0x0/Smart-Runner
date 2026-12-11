@@ -79,4 +79,236 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get errorUnexpected => 'Something went wrong. Please try again.';
+
+  @override
+  String get cardsSearchHint => 'Search by ZIP5, name or bank / card';
+
+  @override
+  String get cardsSummaryInCustody => 'In custody';
+
+  @override
+  String get cardsSummaryMissing => 'Not in latest file';
+
+  @override
+  String get filterAll => 'All';
+
+  @override
+  String get custodyInCustody => 'In custody';
+
+  @override
+  String get custodyNotInLatestFile => 'Not in latest file';
+
+  @override
+  String get custodyRemoved => 'Removed';
+
+  @override
+  String get custodyReturned => 'Returned to company';
+
+  @override
+  String get custodyDelivered => 'Delivered';
+
+  @override
+  String get destinationCustomer => 'Customer';
+
+  @override
+  String get destinationBankBranch => 'Bank branch';
+
+  @override
+  String get cardsResetFilters => 'Reset';
+
+  @override
+  String get cardsEmptyTitle => 'No cards yet';
+
+  @override
+  String get cardsEmptyDescription =>
+      'Import the daily Excel file to see your cards here.';
+
+  @override
+  String get cardsNoResultsTitle => 'No matching cards';
+
+  @override
+  String get cardsNoResultsDescription =>
+      'Try a different search or reset the filters.';
+
+  @override
+  String get cardsRetry => 'Try again';
+
+  @override
+  String get cardsMissingHint =>
+      'This card is absent from the latest Excel file. That does not mean it was delivered or returned.';
+
+  @override
+  String get badgeUrgent => 'Urgent';
+
+  @override
+  String get cardNoName => 'No name';
+
+  @override
+  String get cardNoAddress => 'No address';
+
+  @override
+  String get cardImportedStatus => 'Imported status';
+
+  @override
+  String get originImported => 'Imported from Excel';
+
+  @override
+  String get originManual => 'Added manually';
+
+  @override
+  String get addressKindCorrected => 'Corrected address (local)';
+
+  @override
+  String get addressKindRoute => 'Route address (local)';
+
+  @override
+  String get partyCustomer => 'Customer';
+
+  @override
+  String get partySupervisor => 'Supervisor';
+
+  @override
+  String get valueYes => 'Yes';
+
+  @override
+  String get detailsTitle => 'Card details';
+
+  @override
+  String get detailsNotFound => 'Card not found';
+
+  @override
+  String get detailsCompanySection => 'Company data (imported)';
+
+  @override
+  String get detailsCompanyNote =>
+      'Taken from the company Excel file exactly as imported. Read-only.';
+
+  @override
+  String get detailsCustodySection => 'Custody';
+
+  @override
+  String get detailsLocalSection => 'Local data';
+
+  @override
+  String get detailsLocalNote =>
+      'Saved on this device only. It never changes the company record.';
+
+  @override
+  String get labelZip5 => 'ZIP5';
+
+  @override
+  String get labelCustomerName => 'Customer name';
+
+  @override
+  String get labelIssueText => 'Bank / card type';
+
+  @override
+  String get labelIssueCode => 'Card type code';
+
+  @override
+  String get labelIssueType => 'Delivery type';
+
+  @override
+  String get labelRunner => 'Runner code';
+
+  @override
+  String get labelCompanyAddress => 'Company address';
+
+  @override
+  String get labelSorResult => 'SorResult (as imported)';
+
+  @override
+  String get labelSorDate => 'Last custody transfer';
+
+  @override
+  String get labelCcResult => 'Call center result';
+
+  @override
+  String get labelCcApp => 'Last company app status date';
+
+  @override
+  String get labelReceiving => 'Arrived at branch';
+
+  @override
+  String get labelFirstDay => 'First day under delivery';
+
+  @override
+  String get labelFinal => 'Final date';
+
+  @override
+  String get labelFinalGov => 'FinalGov date';
+
+  @override
+  String get labelCustodyStatus => 'Custody status';
+
+  @override
+  String get labelOrigin => 'Origin';
+
+  @override
+  String get labelDestination => 'Delivery destination';
+
+  @override
+  String get labelLocalNotes => 'Notes';
+
+  @override
+  String get notesHint => 'Write a note about this card';
+
+  @override
+  String get notesEmpty => 'No notes';
+
+  @override
+  String get notesEdit => 'Edit notes';
+
+  @override
+  String get notesSave => 'Save';
+
+  @override
+  String get notesCancel => 'Cancel';
+
+  @override
+  String get labelPhone => 'Phone';
+
+  @override
+  String get labelAppointment => 'Appointment';
+
+  @override
+  String get labelAppointmentAddress => 'Appointment address';
+
+  @override
+  String get appointmentMandatory => 'Mandatory';
+
+  @override
+  String get appointmentFlexible => 'Flexible';
+
+  @override
+  String get labelContactAttempts => 'Contact attempts';
+
+  @override
+  String get labelDeliveryAttempts => 'Delivery attempts';
+
+  @override
+  String get labelClosing => 'Closing';
+
+  @override
+  String get closingClosed => 'Closed in company system';
+
+  @override
+  String get closingNotClosed => 'Not closed yet';
+
+  @override
+  String get labelVoucher => 'Voucher';
+
+  @override
+  String get voucherHandedOver => 'Handed over';
+
+  @override
+  String get voucherPending => 'Not handed over';
+
+  @override
+  String get labelReturnReason => 'Return reason';
+
+  @override
+  String cardFinalDate(String date) {
+    return 'Final: $date';
+  }
 }

@@ -1,0 +1,115 @@
+import 'dart:async';
+
+import 'package:smart_runner/core/database/enums/database_enums.dart';
+import 'package:smart_runner/features/cards/domain/entities/card_details.dart';
+import 'package:smart_runner/features/cards/domain/entities/card_summary.dart';
+import 'package:smart_runner/features/cards/domain/entities/cards_counts.dart';
+import 'package:smart_runner/features/cards/domain/entities/cards_query.dart';
+import 'package:smart_runner/features/cards/domain/repositories/cards_repository.dart';
+
+CardSummary buildSummary({
+  int id = 1,
+  String zip5 = 'AB12C',
+  String? customerName = 'Ahmed Ali',
+  String? issueText = 'Bank A Debit',
+  String? companyAddress = 'Company street 1',
+  String? localAddress,
+  String? importedStatus,
+  String? finalDateRaw,
+  CustodyStatus custodyStatus = CustodyStatus.inCustody,
+  DeliveryDestination destination = DeliveryDestination.customer,
+  CardOrigin origin = CardOrigin.imported,
+  bool isUrgent = false,
+}) => CardSummary(
+  id: id,
+  zip5: zip5,
+  customerName: customerName,
+  issueText: issueText,
+  companyAddress: companyAddress,
+  localAddress: localAddress,
+  importedStatus: importedStatus,
+  finalDateRaw: finalDateRaw,
+  custodyStatus: custodyStatus,
+  destination: destination,
+  origin: origin,
+  isUrgent: isUrgent,
+);
+
+CardDetails buildDetails({
+  int id = 1,
+  String zip5 = 'AB12C',
+  String? localNotes,
+  List<LocalAddressInfo> localAddresses = const [],
+}) => CardDetails(
+  id: id,
+  zip5: zip5,
+  customerName: 'Ahmed Ali',
+  companyAddress: 'Company street 1',
+  custodyStatus: CustodyStatus.inCustody,
+  destination: DeliveryDestination.customer,
+  origin: CardOrigin.imported,
+  isUrgent: false,
+  localNotes: localNotes,
+  localAddresses: localAddresses,
+);
+
+/// In-memory repository for cubit and widget tests.
+class FakeCardsRepository implements CardsRepository {
+  FakeCardsRepository({List<CardSummary> cards = const []})
+    : cards = List.of(cards);
+
+  final List<CardSummary> cards;
+  final Map<int, CardDetails> detailsById = {};
+  final List<CardsQuery> queries = [];
+  final List<({int id, String? notes})> savedNotes = [];
+
+  Object? error;
+  bool neverEmits = false;
+  bool failSavingNotes = false;
+
+  @override
+  Stream<List<CardSummary>> watchCards(CardsQuery query) {
+    queries.add(query);
+    if (error != null) return Stream.error(error!);
+    if (neverEmits) return StreamController<List<CardSummary>>().stream;
+    final text = query.searchText.toLowerCase();
+    final result = cards
+        .where((c) => query.custodyStatuses.contains(c.custodyStatus))
+        .where(
+          (c) =>
+              query.destination == null || c.destination == query.destination,
+        )
+        .where(
+          (c) =>
+              text.isEmpty ||
+              c.zip5.toLowerCase().contains(text) ||
+              (c.customerName ?? '').toLowerCase().contains(text) ||
+              (c.issueText ?? '').toLowerCase().contains(text),
+        )
+        .take(query.limit)
+        .toList();
+    return Stream.value(result);
+  }
+
+  @override
+  Stream<CardsCounts> watchCounts() => Stream.value(
+    CardsCounts(
+      inCustody: cards
+          .where((c) => c.custodyStatus == CustodyStatus.inCustody)
+          .length,
+      notInLatestFile: cards
+          .where((c) => c.custodyStatus == CustodyStatus.notInLatestFile)
+          .length,
+    ),
+  );
+
+  @override
+  Stream<CardDetails?> watchCardDetails(int cardId) =>
+      Stream.value(detailsById[cardId]);
+
+  @override
+  Future<void> updateLocalNotes(int cardId, String? notes) async {
+    if (failSavingNotes) throw StateError('save failed');
+    savedNotes.add((id: cardId, notes: notes));
+  }
+}

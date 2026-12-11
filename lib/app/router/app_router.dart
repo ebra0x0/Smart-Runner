@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 import 'package:smart_runner/app/router/not_found_page.dart';
 import 'package:smart_runner/app/router/route_names.dart';
 import 'package:smart_runner/app/shell/app_shell.dart';
+import 'package:smart_runner/features/cards/presentation/pages/card_details_page.dart';
 import 'package:smart_runner/features/cards/presentation/pages/cards_page.dart';
 import 'package:smart_runner/features/closing/presentation/pages/closing_page.dart';
 import 'package:smart_runner/features/excel_import/presentation/pages/excel_import_page.dart';
@@ -15,6 +16,7 @@ import 'package:smart_runner/features/today/presentation/pages/today_page.dart';
 ///
 /// Confirmed structure: three tabs (Today, Cards, Follow-ups). Route, Closing,
 /// Import and Settings are provisional top-level pages until OQ-043 is decided.
+/// Card details is a top-level page pushed above the shell.
 /// There is no authentication redirect: the app has no login flow.
 GoRouter createAppRouter({String initialLocation = RoutePaths.today}) {
   return GoRouter(
@@ -40,7 +42,12 @@ GoRouter createAppRouter({String initialLocation = RoutePaths.today}) {
               GoRoute(
                 path: RoutePaths.cards,
                 name: RouteNames.cards,
-                builder: (context, state) => const CardsPage(),
+                builder: (context, state) => CardsPage(
+                  onOpenCard: (id) => context.pushNamed(
+                    RouteNames.cardDetails,
+                    pathParameters: {'id': '$id'},
+                  ),
+                ),
               ),
             ],
           ),
@@ -54,6 +61,16 @@ GoRouter createAppRouter({String initialLocation = RoutePaths.today}) {
             ],
           ),
         ],
+      ),
+      GoRoute(
+        path: RoutePaths.cardDetails,
+        name: RouteNames.cardDetails,
+        builder: (context, state) {
+          final id = int.tryParse(state.pathParameters['id'] ?? '');
+          return id == null
+              ? const NotFoundPage()
+              : CardDetailsPage(cardId: id);
+        },
       ),
       GoRoute(
         path: RoutePaths.route,

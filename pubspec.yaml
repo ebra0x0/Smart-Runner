@@ -19,6 +19,7 @@ dependencies:
     drift_flutter: ^0.2.4
 
     excel: ^4.0.6
+    material_ui: any
 dev_dependencies:
     flutter_test:
         sdk: flutter

@@ -1,11 +1,14 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:smart_runner/app/app.dart';
 import 'package:smart_runner/app/config/app_config.dart';
 import 'package:smart_runner/app/router/app_router.dart';
 import 'package:smart_runner/core/logging/app_logger.dart';
+import 'package:smart_runner/features/cards/domain/repositories/cards_repository.dart';
 import 'package:smart_runner/features/settings/presentation/cubit/app_preferences_cubit.dart';
+
+import 'fake_cards_repository.dart';
 
 const testConfig = AppConfig(environment: AppEnvironment.development);
 
@@ -63,12 +66,15 @@ Future<void> pumpApp(
   WidgetTester tester, {
   AppPreferencesCubit? preferences,
   GoRouter Function()? createRouter,
+  CardsRepository? cardsRepository,
 }) async {
   final cubit = preferences ?? AppPreferencesCubit();
+  final repository = cardsRepository ?? FakeCardsRepository();
   await tester.pumpWidget(
     App(
       createRouter: createRouter ?? createAppRouter,
       createPreferences: () => cubit,
+      createCardsRepository: () => repository,
     ),
   );
   await tester.pumpAndSettle();
