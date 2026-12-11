@@ -27,7 +27,11 @@ void main() {
 
   setUp(() {
     db = AppDatabase(NativeDatabase.memory());
-    repository = DriftCardsRepository(database: db, logger: RecordingLogger());
+    repository = DriftCardsRepository(
+      database: db,
+      logger: RecordingLogger(),
+      now: () => DateTime(2026, 12, 11, 12, 0),
+    );
   });
   tearDown(() => db.close());
 
@@ -131,6 +135,112 @@ void main() {
       expect(await zips(const CardsQuery(limit: 2)), ['AA111', 'BB222']);
     });
 
+    test('pending follow-ups aggregate the earliest reminder', () async {
+      final cardId = (await (db.select(
+        db.cards,
+      )..where((c) => c.normalizedZip5.equals('AA111'))).getSingle()).id;
+      await db
+          .into(db.followUps)
+          .insert(
+            FollowUpsCompanion.insert(
+              cardId: cardId,
+              title: 'Later reminder',
+              dueAt: DateTime(2026, 12, 12, 9),
+            ),
+          );
+      await db
+          .into(db.followUps)
+          .insert(
+            FollowUpsCompanion.insert(
+              cardId: cardId,
+              title: 'Urgent reminder',
+              dueAt: DateTime(2026, 12, 11, 10),
+            ),
+          );
+
+      final card = (await repository.watchCards(const CardsQuery()).first)
+          .singleWhere((c) => c.id == cardId);
+      expect(card.followUp, isNotNull);
+      expect(card.followUp!.title, 'Urgent reminder');
+      expect(card.followUp!.dueAt, DateTime(2026, 12, 11, 10));
+    });
+
+    test(
+      'completed follow-ups are excluded from summaries and filters',
+      () async {
+        final cardId = (await (db.select(
+          db.cards,
+        )..where((c) => c.normalizedZip5.equals('AA111'))).getSingle()).id;
+        await db
+            .into(db.followUps)
+            .insert(
+              FollowUpsCompanion.insert(
+                cardId: cardId,
+                title: 'Completed',
+                dueAt: DateTime(2026, 12, 10, 9),
+                isCompleted: const Value(true),
+              ),
+            );
+
+        final cards = await repository.watchCards(const CardsQuery()).first;
+        expect(cards.singleWhere((c) => c.zip5 == 'AA111').followUp, isNull);
+        expect(
+          await repository
+              .watchCards(
+                const CardsQuery(followUpFilter: CardFollowUpFilter.hasPending),
+              )
+              .first,
+          isEmpty,
+        );
+      },
+    );
+
+    test('follow-up filters work and updates follow the data stream', () async {
+      final overdueId = (await (db.select(
+        db.cards,
+      )..where((c) => c.normalizedZip5.equals('AA111'))).getSingle()).id;
+      final todayId = (await (db.select(
+        db.cards,
+      )..where((c) => c.normalizedZip5.equals('BB222'))).getSingle()).id;
+      await db
+          .into(db.followUps)
+          .insert(
+            FollowUpsCompanion.insert(
+              cardId: overdueId,
+              title: 'Overdue',
+              dueAt: DateTime(2026, 12, 10, 9),
+            ),
+          );
+      await db
+          .into(db.followUps)
+          .insert(
+            FollowUpsCompanion.insert(
+              cardId: todayId,
+              title: 'Today',
+              dueAt: DateTime(2026, 12, 11, 15),
+            ),
+          );
+
+      expect(
+        await zips(
+          const CardsQuery(followUpFilter: CardFollowUpFilter.overdue),
+        ),
+        ['AA111'],
+      );
+      expect(
+        await zips(
+          const CardsQuery(followUpFilter: CardFollowUpFilter.dueToday),
+        ),
+        ['BB222'],
+      );
+      expect(
+        await zips(
+          const CardsQuery(followUpFilter: CardFollowUpFilter.hasPending),
+        ),
+        ['AA111', 'BB222'],
+      );
+    });
+
     test('counts come from the database', () async {
       final counts = await repository.watchCounts().first;
       expect(counts.inCustody, 2);
@@ -142,6 +252,7 @@ void main() {
           .watchCards(const CardsQuery())
           .map((l) => l.length);
       final expectation = expectLater(lengths, emitsInOrder([3, 4]));
+      await pumpEventQueue();
       await insertCard('EE555', name: 'New');
       await expectation;
     });

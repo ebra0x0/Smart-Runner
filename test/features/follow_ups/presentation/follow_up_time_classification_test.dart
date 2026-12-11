@@ -45,4 +45,11 @@ void main() {
       FollowUpTimeCategory.upcoming,
     );
   });
+
+  test('completed follow-ups have no active category', () {
+    expect(
+      classifyFollowUpTime(now, now, isCompleted: true),
+      FollowUpTimeCategory.none,
+    );
+  });
 }

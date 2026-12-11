@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:smart_runner/core/database/enums/database_enums.dart';
+import 'package:smart_runner/core/domain/follow_up_time.dart';
 import 'package:smart_runner/features/cards/domain/entities/card_details.dart';
 import 'package:smart_runner/features/cards/domain/entities/card_summary.dart';
 import 'package:smart_runner/features/cards/domain/entities/cards_counts.dart';
@@ -20,6 +21,7 @@ CardSummary buildSummary({
   DeliveryDestination destination = DeliveryDestination.customer,
   CardOrigin origin = CardOrigin.imported,
   bool isUrgent = false,
+  CardFollowUpSummary? followUp,
 }) => CardSummary(
   id: id,
   zip5: zip5,
@@ -33,6 +35,7 @@ CardSummary buildSummary({
   destination: destination,
   origin: origin,
   isUrgent: isUrgent,
+  followUp: followUp,
 );
 
 CardDetails buildDetails({
@@ -88,6 +91,18 @@ class FakeCardsRepository implements CardsRepository {
               (c.customerName ?? '').toLowerCase().contains(text) ||
               (c.issueText ?? '').toLowerCase().contains(text),
         )
+        .where((c) {
+          switch (query.followUpFilter) {
+            case CardFollowUpFilter.all:
+              return true;
+            case CardFollowUpFilter.hasPending:
+              return c.followUp != null;
+            case CardFollowUpFilter.overdue:
+              return c.followUp?.category == FollowUpTimeCategory.overdue;
+            case CardFollowUpFilter.dueToday:
+              return c.followUp?.category == FollowUpTimeCategory.today;
+          }
+        })
         .take(query.limit)
         .toList();
     return Stream.value(result);

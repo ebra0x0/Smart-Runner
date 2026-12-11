@@ -21,6 +21,7 @@ class CardsFilterBar extends StatelessWidget {
       buildWhen: (p, c) =>
           p.query.custodyFilter != c.query.custodyFilter ||
           p.query.destination != c.query.destination ||
+          p.query.followUpFilter != c.query.followUpFilter ||
           p.query.hasActiveCriteria != c.query.hasActiveCriteria,
       builder: (context, state) {
         final query = state.query;
@@ -35,37 +36,64 @@ class CardsFilterBar extends StatelessWidget {
               selected: query.destination == d,
               onSelected: (_) => cubit.toggleDestination(d),
             );
-        return SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
+        Widget followUpChip(CardFollowUpFilter filter, String label) =>
+            ChoiceChip(
+              label: Text(label),
+              selected: query.followUpFilter == filter,
+              onSelected: (_) => cubit.setFollowUpFilter(filter),
+            );
+        return Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-          child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
             children: [
-              custodyChip(CustodyFilter.active, l10n.filterAll),
-              const SizedBox(width: AppSpacing.sm),
-              custodyChip(CustodyFilter.inCustody, l10n.custodyInCustody),
-              const SizedBox(width: AppSpacing.sm),
-              custodyChip(
-                CustodyFilter.notInLatestFile,
-                l10n.custodyNotInLatestFile,
+              Wrap(
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.xs,
+                children: [
+                  custodyChip(CustodyFilter.active, l10n.filterAll),
+                  custodyChip(CustodyFilter.inCustody, l10n.custodyInCustody),
+                  custodyChip(
+                    CustodyFilter.notInLatestFile,
+                    l10n.custodyNotInLatestFile,
+                  ),
+                  destinationChip(
+                    DeliveryDestination.customer,
+                    l10n.destinationCustomer,
+                  ),
+                  destinationChip(
+                    DeliveryDestination.bankBranch,
+                    l10n.destinationBankBranch,
+                  ),
+                ],
               ),
-              const SizedBox(width: AppSpacing.md),
-              destinationChip(
-                DeliveryDestination.customer,
-                l10n.destinationCustomer,
+              const SizedBox(height: AppSpacing.xs),
+              Wrap(
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.xs,
+                children: [
+                  followUpChip(CardFollowUpFilter.all, l10n.filterAll),
+                  followUpChip(
+                    CardFollowUpFilter.hasPending,
+                    l10n.cardsFilterHasFollowUp,
+                  ),
+                  followUpChip(
+                    CardFollowUpFilter.overdue,
+                    l10n.cardsFilterOverdue,
+                  ),
+                  followUpChip(
+                    CardFollowUpFilter.dueToday,
+                    l10n.cardsFilterDueToday,
+                  ),
+                  if (query.hasActiveCriteria)
+                    TextButton.icon(
+                      onPressed: onReset,
+                      icon: const Icon(Icons.filter_alt_off_outlined),
+                      label: Text(l10n.cardsResetFilters),
+                    ),
+                ],
               ),
-              const SizedBox(width: AppSpacing.sm),
-              destinationChip(
-                DeliveryDestination.bankBranch,
-                l10n.destinationBankBranch,
-              ),
-              if (query.hasActiveCriteria) ...[
-                const SizedBox(width: AppSpacing.sm),
-                TextButton.icon(
-                  onPressed: onReset,
-                  icon: const Icon(Icons.filter_alt_off_outlined),
-                  label: Text(l10n.cardsResetFilters),
-                ),
-              ],
             ],
           ),
         );

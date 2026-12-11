@@ -58,6 +58,19 @@
   "destinationCustomer": "العميل",
   "destinationBankBranch": "فرع البنك",
   "cardsResetFilters": "إعادة ضبط",
+  "cardsFilterHasFollowUp": "له متابعة",
+  "cardsFilterOverdue": "متأخرة",
+  "cardsFilterDueToday": "اليوم",
+  "cardsFollowUpOverdue": "متابعة متأخرة",
+  "cardsFollowUpToday": "متابعة اليوم",
+  "cardsFollowUpUpcoming": "متابعة قادمة",
+  "cardsFollowUpDueDateTime": "{date} · {time}",
+  "@cardsFollowUpDueDateTime": {
+    "placeholders": {
+      "date": {"type": "String"},
+      "time": {"type": "String"}
+    }
+  },
   "cardsEmptyTitle": "لا توجد كروت بعد",
   "cardsEmptyDescription": "استورد ملف الإكسيل اليومي علشان كروتك تظهر هنا.",
   "cardsNoResultsTitle": "لا توجد كروت مطابقة",

@@ -46,3 +46,7 @@ cancellation and change history remain out of scope.
 
 Reminder classification uses device-local date/time: yesterday or any earlier
 day is overdue, a due time later today is today, and a future day is upcoming.
+The same classifier is shared with the Cards list so follow-up badges and
+follow-up filters use identical overdue/today/upcoming rules. Cards obtain only
+a read-only batch projection and do not query the Follow-ups repository or
+create follow-up streams for individual cards.

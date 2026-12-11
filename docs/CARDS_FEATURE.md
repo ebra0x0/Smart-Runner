@@ -24,6 +24,22 @@ The page receives `onOpenCard`, so the feature never imports the router.
 - Paging: 50 rows, more are requested near the end of the list.
 - Cards missing from the latest file keep their place, with an icon + text badge and an explicit "this does not mean delivered or returned" hint.
 - Details: company data (raw, exactly as imported), custody, then local data (notes, corrected/route addresses, phones, appointment, attempt counts, closing/voucher) shown only when it exists.
+
+## Follow-up summaries and filters
+
+Cards list rows include a read-only summary of their earliest pending
+follow-up. The Cards repository batch-loads pending follow-ups for the visible
+rows and adds only the due time, title and urgency category to `CardSummary`.
+It excludes completed reminders and never writes follow-up or card status data.
+The shared `core/domain/follow_up_time.dart` classifier uses device-local time
+to mark past reminders overdue, same-day reminders today, and future-day
+reminders upcoming.
+
+The follow-up quick filters are `All`, `Has follow-up`, `Overdue`, and
+`Due today`. They combine with custody, destination and SQL-backed search
+filters. `Has follow-up` includes pending reminders of every date; `Overdue`
+requires `dueAt < now`; `Due today` requires the local calendar date to match
+today while still having `dueAt >= now`. Completed reminders do not match.
 - Only `Cards.localNotes` can be edited. No status, company field or custody value is ever written.
 
 ## Deliberate limitations

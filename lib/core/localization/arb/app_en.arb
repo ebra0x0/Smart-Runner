@@ -61,6 +61,19 @@
   "destinationCustomer": "Customer",
   "destinationBankBranch": "Bank branch",
   "cardsResetFilters": "Reset",
+  "cardsFilterHasFollowUp": "Has follow-up",
+  "cardsFilterOverdue": "Overdue",
+  "cardsFilterDueToday": "Due today",
+  "cardsFollowUpOverdue": "Follow-up overdue",
+  "cardsFollowUpToday": "Follow-up today",
+  "cardsFollowUpUpcoming": "Upcoming follow-up",
+  "cardsFollowUpDueDateTime": "{date} · {time}",
+  "@cardsFollowUpDueDateTime": {
+    "placeholders": {
+      "date": {"type": "String"},
+      "time": {"type": "String"}
+    }
+  },
   "cardsEmptyTitle": "No cards yet",
   "cardsEmptyDescription": "Import the daily Excel file to see your cards here.",
   "cardsNoResultsTitle": "No matching cards",

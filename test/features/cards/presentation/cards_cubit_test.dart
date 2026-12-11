@@ -139,6 +139,18 @@ void main() {
     expect(cubit.state.query.destination, isNull);
   });
 
+  test('follow-up filter changes only the cards query', () async {
+    final repo = FakeCardsRepository(cards: [buildSummary()]);
+    final cubit = build(repo)..start();
+    await pumpEventQueue();
+
+    cubit.setFollowUpFilter(CardFollowUpFilter.overdue);
+    expect(cubit.state.query.followUpFilter, CardFollowUpFilter.overdue);
+
+    cubit.resetFilters();
+    expect(cubit.state.query.followUpFilter, CardFollowUpFilter.all);
+  });
+
   test(
     'resetFilters clears search and filters and cancels pending search',
     () async {

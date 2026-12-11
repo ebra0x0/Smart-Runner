@@ -1,4 +1,17 @@
 import 'package:smart_runner/core/database/enums/database_enums.dart';
+import 'package:smart_runner/core/domain/follow_up_time.dart';
+
+class CardFollowUpSummary {
+  const CardFollowUpSummary({
+    required this.dueAt,
+    required this.category,
+    this.title,
+  });
+
+  final DateTime dueAt;
+  final FollowUpTimeCategory category;
+  final String? title;
+}
 
 /// Read model for one row of the Cards list.
 ///
@@ -19,6 +32,7 @@ class CardSummary {
     this.localAddress,
     this.importedStatus,
     this.finalDateRaw,
+    this.followUp,
   });
 
   final int id;
@@ -40,4 +54,5 @@ class CardSummary {
   final DeliveryDestination destination;
   final CardOrigin origin;
   final bool isUrgent;
+  final CardFollowUpSummary? followUp;
 }

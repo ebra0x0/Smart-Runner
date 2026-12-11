@@ -186,6 +186,29 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cardsResetFilters => 'Reset';
 
   @override
+  String get cardsFilterHasFollowUp => 'Has follow-up';
+
+  @override
+  String get cardsFilterOverdue => 'Overdue';
+
+  @override
+  String get cardsFilterDueToday => 'Due today';
+
+  @override
+  String get cardsFollowUpOverdue => 'Follow-up overdue';
+
+  @override
+  String get cardsFollowUpToday => 'Follow-up today';
+
+  @override
+  String get cardsFollowUpUpcoming => 'Upcoming follow-up';
+
+  @override
+  String cardsFollowUpDueDateTime(String date, String time) {
+    return '$date · $time';
+  }
+
+  @override
   String get cardsEmptyTitle => 'No cards yet';
 
   @override

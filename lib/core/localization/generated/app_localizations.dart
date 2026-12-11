@@ -443,6 +443,48 @@ abstract class AppLocalizations {
   /// **'Reset'**
   String get cardsResetFilters;
 
+  /// No description provided for @cardsFilterHasFollowUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Has follow-up'**
+  String get cardsFilterHasFollowUp;
+
+  /// No description provided for @cardsFilterOverdue.
+  ///
+  /// In en, this message translates to:
+  /// **'Overdue'**
+  String get cardsFilterOverdue;
+
+  /// No description provided for @cardsFilterDueToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Due today'**
+  String get cardsFilterDueToday;
+
+  /// No description provided for @cardsFollowUpOverdue.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow-up overdue'**
+  String get cardsFollowUpOverdue;
+
+  /// No description provided for @cardsFollowUpToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow-up today'**
+  String get cardsFollowUpToday;
+
+  /// No description provided for @cardsFollowUpUpcoming.
+  ///
+  /// In en, this message translates to:
+  /// **'Upcoming follow-up'**
+  String get cardsFollowUpUpcoming;
+
+  /// No description provided for @cardsFollowUpDueDateTime.
+  ///
+  /// In en, this message translates to:
+  /// **'{date} · {time}'**
+  String cardsFollowUpDueDateTime(String date, String time);
+
   /// No description provided for @cardsEmptyTitle.
   ///
   /// In en, this message translates to:

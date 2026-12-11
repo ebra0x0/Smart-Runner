@@ -186,6 +186,29 @@ class AppLocalizationsAr extends AppLocalizations {
   String get cardsResetFilters => 'إعادة ضبط';
 
   @override
+  String get cardsFilterHasFollowUp => 'له متابعة';
+
+  @override
+  String get cardsFilterOverdue => 'متأخرة';
+
+  @override
+  String get cardsFilterDueToday => 'اليوم';
+
+  @override
+  String get cardsFollowUpOverdue => 'متابعة متأخرة';
+
+  @override
+  String get cardsFollowUpToday => 'متابعة اليوم';
+
+  @override
+  String get cardsFollowUpUpcoming => 'متابعة قادمة';
+
+  @override
+  String cardsFollowUpDueDateTime(String date, String time) {
+    return '$date · $time';
+  }
+
+  @override
   String get cardsEmptyTitle => 'لا توجد كروت بعد';
 
   @override

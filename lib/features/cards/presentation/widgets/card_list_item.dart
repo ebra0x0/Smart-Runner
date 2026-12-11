@@ -1,5 +1,9 @@
+import 'dart:ui' as ui;
+
 import 'package:material_ui/material_ui.dart';
+import 'package:intl/intl.dart';
 import 'package:smart_runner/core/database/enums/database_enums.dart';
+import 'package:smart_runner/core/domain/follow_up_time.dart';
 import 'package:smart_runner/core/localization/l10n_extension.dart';
 import 'package:smart_runner/core/theme/app_spacing.dart';
 import 'package:smart_runner/features/cards/domain/entities/card_summary.dart';
@@ -54,7 +58,7 @@ class CardListItem extends StatelessWidget {
                   const SizedBox(width: AppSpacing.sm),
                   Text(
                     card.zip5,
-                    textDirection: TextDirection.ltr,
+                    textDirection: ui.TextDirection.ltr,
                     style: theme.textTheme.titleSmall?.copyWith(
                       color: scheme.primary,
                     ),
@@ -153,6 +157,11 @@ class CardListItem extends StatelessWidget {
                   ],
                 ),
               ),
+              if (card.followUp != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: AppSpacing.sm),
+                  child: _FollowUpIndicator(followUp: card.followUp!),
+                ),
               if (card.finalDateRaw != null &&
                   card.finalDateRaw!.trim().isNotEmpty)
                 Padding(
@@ -168,6 +177,106 @@ class CardListItem extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _FollowUpIndicator extends StatelessWidget {
+  const _FollowUpIndicator({required this.followUp});
+
+  final CardFollowUpSummary followUp;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final locale = l10n.localeName;
+    final date = DateFormat.yMMMd(locale).format(followUp.dueAt);
+    final time = DateFormat.jm(locale).format(followUp.dueAt);
+
+    final (label, icon, background, foreground) = switch (followUp.category) {
+      FollowUpTimeCategory.overdue => (
+        l10n.cardsFollowUpOverdue,
+        Icons.notification_important_outlined,
+        scheme.errorContainer,
+        scheme.onErrorContainer,
+      ),
+      FollowUpTimeCategory.today => (
+        l10n.cardsFollowUpToday,
+        Icons.today_outlined,
+        scheme.secondaryContainer,
+        scheme.onSecondaryContainer,
+      ),
+      FollowUpTimeCategory.upcoming => (
+        l10n.cardsFollowUpUpcoming,
+        Icons.event_outlined,
+        scheme.surfaceContainerHighest,
+        scheme.onSurfaceVariant,
+      ),
+      FollowUpTimeCategory.none => (
+        '',
+        Icons.event_outlined,
+        scheme.surfaceContainerHighest,
+        scheme.onSurfaceVariant,
+      ),
+    };
+
+    final dueText = followUp.category == FollowUpTimeCategory.upcoming
+        ? date
+        : followUp.category == FollowUpTimeCategory.today
+        ? time
+        : l10n.cardsFollowUpDueDateTime(date, time);
+    final title = followUp.title?.trim();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 280),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: background,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.sm,
+                vertical: AppSpacing.xs,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icon, size: 14, color: foreground),
+                  const SizedBox(width: AppSpacing.xs),
+                  Flexible(
+                    child: Text(
+                      '$label · $dueText',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: foreground,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        if (title != null && title.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpacing.xs),
+            child: Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

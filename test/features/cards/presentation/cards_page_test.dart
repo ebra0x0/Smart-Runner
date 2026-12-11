@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_runner/core/database/enums/database_enums.dart';
+import 'package:smart_runner/core/domain/follow_up_time.dart';
+import 'package:smart_runner/features/cards/domain/entities/card_summary.dart';
 import 'package:smart_runner/core/localization/generated/app_localizations_ar.dart';
 import 'package:smart_runner/core/localization/generated/app_localizations_en.dart';
 import 'package:smart_runner/features/cards/domain/entities/cards_query.dart';
@@ -117,6 +119,51 @@ void main() {
     expect(find.byType(CardListItem), findsNWidgets(2));
   });
 
+  testWidgets('shows follow-up badges and follow-up filters combine', (
+    tester,
+  ) async {
+    final repo = FakeCardsRepository(
+      cards: [
+        buildSummary(
+          id: 1,
+          zip5: 'AA111',
+          customerName: 'Ahmed Ali',
+          followUp: CardFollowUpSummary(
+            dueAt: DateTime(2026, 12, 10, 10),
+            title: 'Call customer',
+            category: FollowUpTimeCategory.overdue,
+          ),
+        ),
+        buildSummary(
+          id: 2,
+          zip5: 'BB222',
+          customerName: 'Mona Samir',
+          followUp: CardFollowUpSummary(
+            dueAt: DateTime(2026, 12, 11, 15),
+            title: 'Confirm address',
+            category: FollowUpTimeCategory.today,
+          ),
+        ),
+        buildSummary(id: 3, zip5: 'CC333', customerName: 'No Reminder'),
+      ],
+    );
+    await openCards(tester, repo);
+
+    expect(find.textContaining(en.cardsFollowUpOverdue), findsOneWidget);
+    expect(find.textContaining(en.cardsFollowUpToday), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(ChoiceChip, en.cardsFilterOverdue));
+    await tester.pumpAndSettle();
+    expect(repo.queries.last.followUpFilter, CardFollowUpFilter.overdue);
+    expect(find.text('Ahmed Ali'), findsOneWidget);
+    expect(find.text('Mona Samir'), findsNothing);
+
+    await tester.enterText(find.byType(TextField), 'mona');
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    expect(find.text(en.cardsNoResultsTitle), findsOneWidget);
+  });
+
   testWidgets('no matches shows the no-results state with a reset action', (
     tester,
   ) async {
@@ -141,6 +188,16 @@ void main() {
 
     expect(find.byType(CardDetailsPage), findsOneWidget);
     expect(find.text(en.detailsCompanySection), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text(en.detailsLocalSection),
+      200,
+      scrollable: find
+          .descendant(
+            of: find.byType(CardDetailsPage),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
     expect(find.text(en.detailsLocalSection), findsOneWidget);
     expect(find.text('note A'), findsOneWidget);
   });
@@ -154,11 +211,19 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.scrollUntilVisible(
-      find.byIcon(Icons.edit_outlined),
+      find.text(en.detailsLocalSection),
       200,
-      scrollable: find.byType(Scrollable).first,
+      scrollable: find
+          .descendant(
+            of: find.byType(CardDetailsPage),
+            matching: find.byType(Scrollable),
+          )
+          .first,
     );
-    await tester.tap(find.byIcon(Icons.edit_outlined));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byTooltip(en.notesEdit));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip(en.notesEdit));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'call tomorrow');
     await tester.tap(find.text(en.notesSave));

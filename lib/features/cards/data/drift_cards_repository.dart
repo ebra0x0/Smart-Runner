@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:drift/drift.dart';
 import 'package:smart_runner/core/database/app_database.dart';
 import 'package:smart_runner/core/database/enums/database_enums.dart';
+import 'package:smart_runner/core/domain/follow_up_time.dart';
 import 'package:smart_runner/core/logging/app_logger.dart';
 import 'package:smart_runner/features/cards/domain/entities/card_details.dart';
 import 'package:smart_runner/features/cards/domain/entities/card_summary.dart';
@@ -18,16 +19,22 @@ class DriftCardsRepository implements CardsRepository {
   DriftCardsRepository({
     required AppDatabase database,
     required AppLogger logger,
+    DateTime Function()? now,
   }) : _db = database,
-       _logger = logger;
+       _logger = logger,
+       _now = now ?? DateTime.now;
 
   final AppDatabase _db;
   final AppLogger _logger;
+  final DateTime Function() _now;
 
   @override
   Stream<List<CardSummary>> watchCards(CardsQuery query) {
     final changes = _db
-        .customSelect('SELECT 1', readsFrom: {_db.cards, _db.localAddresses})
+        .customSelect(
+          'SELECT 1',
+          readsFrom: {_db.cards, _db.localAddresses, _db.followUps},
+        )
         .watch();
     return _logged(
       changes.asyncMap((_) => _loadCards(query)),
@@ -36,19 +43,34 @@ class DriftCardsRepository implements CardsRepository {
   }
 
   Future<List<CardSummary>> _loadCards(CardsQuery query) async {
+    final followUpCardIds = query.followUpFilter == CardFollowUpFilter.all
+        ? const <int>{}
+        : await _matchingFollowUpCardIds(query.followUpFilter);
     final rows =
         await (_db.select(_db.cards)
-              ..where((c) => _matches(c, query))
+              ..where((c) => _matches(c, query, followUpCardIds))
               ..orderBy([(c) => OrderingTerm.asc(c.normalizedZip5)])
               ..limit(query.limit))
             .get();
-    final corrected = await _latestCorrectedAddresses([
-      for (final row in rows) row.id,
-    ]);
-    return [for (final row in rows) _toSummary(row, corrected[row.id])];
+    final cardIds = [for (final row in rows) row.id];
+    final corrected = await _latestCorrectedAddresses(cardIds);
+    final followUps = await _latestPendingFollowUps(cardIds);
+    return [
+      for (final row in rows)
+        _toSummary(row, corrected[row.id], followUps[row.id]),
+    ];
   }
 
-  Expression<bool> _matches($CardsTable c, CardsQuery query) {
+  String _escapeLike(String text) => text
+      .replaceAll('\\', '\\\\')
+      .replaceAll('%', '\\%')
+      .replaceAll('_', '\\_');
+
+  Expression<bool> _matches(
+    $CardsTable c,
+    CardsQuery query,
+    Set<int> followUpCardIds,
+  ) {
     Expression<bool> expr = c.custodyStatus.isInValues(
       query.custodyStatuses.toList(),
     );
@@ -58,14 +80,83 @@ class DriftCardsRepository implements CardsRepository {
     }
     final text = query.searchText;
     if (text.isNotEmpty) {
-      expr =
-          expr &
-          (c.normalizedZip5.contains(text) |
-              c.customerNameRaw.contains(text) |
-              c.issueTextRaw.contains(text) |
-              c.issueRaw.contains(text));
+      if (text.contains('%') || text.contains('_')) {
+        final pattern = '%${_escapeLike(text)}%';
+        expr =
+            expr &
+            (c.normalizedZip5.like(pattern, escapeChar: '\\') |
+                c.customerNameRaw.like(pattern, escapeChar: '\\') |
+                c.issueTextRaw.like(pattern, escapeChar: '\\') |
+                c.issueRaw.like(pattern, escapeChar: '\\'));
+      } else {
+        expr =
+            expr &
+            (c.normalizedZip5.contains(text) |
+                c.customerNameRaw.contains(text) |
+                c.issueTextRaw.contains(text) |
+                c.issueRaw.contains(text));
+      }
+    }
+    if (query.followUpFilter != CardFollowUpFilter.all) {
+      expr = followUpCardIds.isEmpty
+          ? expr & c.id.equals(-1)
+          : expr & c.id.isIn(followUpCardIds.toList());
     }
     return expr;
+  }
+
+  Future<Set<int>> _matchingFollowUpCardIds(CardFollowUpFilter filter) async {
+    if (filter == CardFollowUpFilter.all) return const {};
+    final now = _now();
+    final today = DateTime(now.year, now.month, now.day);
+    final tomorrow = today.add(const Duration(days: 1));
+
+    Expression<bool> predicate = _db.followUps.isCompleted.equals(false);
+    if (filter == CardFollowUpFilter.overdue) {
+      predicate = predicate & _db.followUps.dueAt.isSmallerThanValue(now);
+    } else if (filter == CardFollowUpFilter.dueToday) {
+      predicate =
+          predicate &
+          _db.followUps.dueAt.isBiggerOrEqualValue(now) &
+          _db.followUps.dueAt.isSmallerThanValue(tomorrow);
+    }
+
+    final rows =
+        await (_db.selectOnly(_db.followUps)
+              ..addColumns([_db.followUps.cardId])
+              ..where(predicate))
+            .map((row) => row.read(_db.followUps.cardId))
+            .get();
+    return rows.whereType<int>().toSet();
+  }
+
+  Future<Map<int, CardFollowUpSummary>> _latestPendingFollowUps(
+    List<int> cardIds,
+  ) async {
+    if (cardIds.isEmpty) return const {};
+    final rows =
+        await (_db.select(_db.followUps)
+              ..where(
+                (f) => f.cardId.isIn(cardIds) & f.isCompleted.equals(false),
+              )
+              ..orderBy([
+                (f) => OrderingTerm.asc(f.dueAt),
+                (f) => OrderingTerm.asc(f.id),
+              ]))
+            .get();
+    final now = _now();
+    final result = <int, CardFollowUpSummary>{};
+    for (final row in rows) {
+      result.putIfAbsent(
+        row.cardId,
+        () => CardFollowUpSummary(
+          dueAt: row.dueAt,
+          title: row.title,
+          category: classifyFollowUpTime(row.dueAt, now),
+        ),
+      );
+    }
+    return result;
   }
 
   Future<Map<int, String>> _latestCorrectedAddresses(List<int> cardIds) async {
@@ -86,7 +177,11 @@ class DriftCardsRepository implements CardsRepository {
     return {for (final row in rows) row.cardId: row.address};
   }
 
-  CardSummary _toSummary(Card row, String? localAddress) {
+  CardSummary _toSummary(
+    Card row,
+    String? localAddress,
+    CardFollowUpSummary? followUp,
+  ) {
     return CardSummary(
       id: row.id,
       zip5: row.normalizedZip5,
@@ -100,6 +195,7 @@ class DriftCardsRepository implements CardsRepository {
       destination: row.destination,
       origin: row.origin,
       isUrgent: row.isUrgent,
+      followUp: followUp,
     );
   }
 

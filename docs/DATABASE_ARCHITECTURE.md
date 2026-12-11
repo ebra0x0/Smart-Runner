@@ -118,3 +118,8 @@ migration marks exactly one active row per card: a customer source is preferred,
 otherwise the latest updated row and highest ID are used deterministically.
 A partial unique index on `appointments(cardId) WHERE isActive=1` prevents
 additional active rows. Repository reads use the active marker.
+
+Cards list follow-up filtering and summaries reuse the existing `FollowUps`
+table; they do not add a table or per-card subscription. The Cards repository
+loads matching card IDs once for follow-up filters and batch-loads the earliest
+pending reminder for visible card IDs. Only `isCompleted = 0` rows are used.

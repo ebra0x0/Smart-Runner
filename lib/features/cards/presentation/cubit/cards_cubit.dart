@@ -88,6 +88,13 @@ class CardsCubit extends Cubit<CardsState> {
     );
   }
 
+  void setFollowUpFilter(CardFollowUpFilter filter) => _applyQuery(
+    state.query.copyWith(
+      followUpFilter: filter,
+      limit: CardsQuery.defaultLimit,
+    ),
+  );
+
   /// Clears the search text and every filter.
   void resetFilters() {
     _debounce?.cancel();

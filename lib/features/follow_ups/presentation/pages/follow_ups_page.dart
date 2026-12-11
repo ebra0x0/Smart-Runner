@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:smart_runner/core/domain/follow_up_time.dart' as follow_up_time;
 import 'package:smart_runner/core/localization/l10n_extension.dart';
 import 'package:smart_runner/core/theme/app_spacing.dart';
 import 'package:smart_runner/features/follow_ups/domain/entities/follow_up.dart';
@@ -10,23 +11,18 @@ import 'package:smart_runner/features/follow_ups/domain/repositories/follow_ups_
 import 'package:smart_runner/features/follow_ups/presentation/cubit/follow_ups_cubit.dart';
 import 'package:smart_runner/features/follow_ups/presentation/cubit/follow_ups_state.dart';
 
-enum FollowUpTimeCategory { overdue, today, upcoming }
+typedef FollowUpTimeCategory = follow_up_time.FollowUpTimeCategory;
 
 FollowUpTimeCategory classifyFollowUpTime(
   DateTime dueAt,
   DateTime current, {
   bool isCompleted = false,
 }) {
-  if (isCompleted) return FollowUpTimeCategory.upcoming;
-  final dueDay = DateTime(dueAt.year, dueAt.month, dueAt.day);
-  final currentDay = DateTime(current.year, current.month, current.day);
-  if (dueDay.isBefore(currentDay)) return FollowUpTimeCategory.overdue;
-  if (dueDay.isAtSameMomentAs(currentDay)) {
-    return dueAt.isBefore(current)
-        ? FollowUpTimeCategory.overdue
-        : FollowUpTimeCategory.today;
-  }
-  return FollowUpTimeCategory.upcoming;
+  return follow_up_time.classifyFollowUpTime(
+    dueAt,
+    current,
+    isCompleted: isCompleted,
+  );
 }
 
 class FollowUpsPage extends StatelessWidget {
