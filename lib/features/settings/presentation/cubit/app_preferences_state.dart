@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Language choice. `system` follows the device language (falling back to
 /// Arabic when the device language is not supported).

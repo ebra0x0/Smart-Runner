@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:smart_runner/app/error/app_error.dart';
 import 'package:smart_runner/app/error/app_error_messages.dart';
 import 'package:smart_runner/core/localization/generated/app_localizations.dart';

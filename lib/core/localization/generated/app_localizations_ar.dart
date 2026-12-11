@@ -79,4 +79,235 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get errorUnexpected => 'حدث خطأ غير متوقع. حاول مرة أخرى.';
+
+  @override
+  String get cardsSearchHint => 'ابحث بالكود أو الاسم أو البنك / نوع الكارت';
+
+  @override
+  String get cardsSummaryInCustody => 'في العهدة';
+
+  @override
+  String get cardsSummaryMissing => 'غير موجود في آخر ملف';
+
+  @override
+  String get filterAll => 'الكل';
+
+  @override
+  String get custodyInCustody => 'في العهدة';
+
+  @override
+  String get custodyNotInLatestFile => 'غير موجود في آخر ملف';
+
+  @override
+  String get custodyRemoved => 'تمت إزالته';
+
+  @override
+  String get custodyReturned => 'مرتجع للشركة';
+
+  @override
+  String get custodyDelivered => 'تم التسليم';
+
+  @override
+  String get destinationCustomer => 'العميل';
+
+  @override
+  String get destinationBankBranch => 'فرع البنك';
+
+  @override
+  String get cardsResetFilters => 'إعادة ضبط';
+
+  @override
+  String get cardsEmptyTitle => 'لا توجد كروت بعد';
+
+  @override
+  String get cardsEmptyDescription =>
+      'استورد ملف الإكسيل اليومي علشان كروتك تظهر هنا.';
+
+  @override
+  String get cardsNoResultsTitle => 'لا توجد كروت مطابقة';
+
+  @override
+  String get cardsNoResultsDescription =>
+      'جرّب بحثًا تانيًا أو أعد ضبط الفلاتر.';
+
+  @override
+  String get cardsRetry => 'حاول مرة أخرى';
+
+  @override
+  String get cardsMissingHint =>
+      'الكارت ده مش موجود في آخر ملف إكسيل. ده لا يعني إنه اتسلّم أو اترجّع.';
+
+  @override
+  String get badgeUrgent => 'عاجل';
+
+  @override
+  String get cardNoName => 'بدون اسم';
+
+  @override
+  String get cardNoAddress => 'بدون عنوان';
+
+  @override
+  String get cardImportedStatus => 'الحالة المستوردة';
+
+  @override
+  String get originImported => 'مستورد من الإكسيل';
+
+  @override
+  String get originManual => 'مضاف يدويًا';
+
+  @override
+  String get addressKindCorrected => 'عنوان مصحّح (محلي)';
+
+  @override
+  String get addressKindRoute => 'عنوان خط السير (محلي)';
+
+  @override
+  String get partyCustomer => 'العميل';
+
+  @override
+  String get partySupervisor => 'المشرف';
+
+  @override
+  String get valueYes => 'نعم';
+
+  @override
+  String get detailsTitle => 'تفاصيل الكارت';
+
+  @override
+  String get detailsNotFound => 'الكارت غير موجود';
+
+  @override
+  String get detailsCompanySection => 'بيانات الشركة (مستوردة)';
+
+  @override
+  String get detailsCompanyNote => 'مأخوذة من ملف الشركة زي ما هي. للعرض فقط.';
+
+  @override
+  String get detailsCustodySection => 'العهدة';
+
+  @override
+  String get detailsLocalSection => 'بيانات محلية';
+
+  @override
+  String get detailsLocalNote =>
+      'محفوظة على الجهاز ده فقط، ولا تغيّر سجل الشركة.';
+
+  @override
+  String get labelZip5 => 'كود الكارت (ZIP5)';
+
+  @override
+  String get labelCustomerName => 'اسم العميل';
+
+  @override
+  String get labelIssueText => 'البنك / نوع الكارت';
+
+  @override
+  String get labelIssueCode => 'كود نوع الكارت';
+
+  @override
+  String get labelIssueType => 'نوع التسليم';
+
+  @override
+  String get labelRunner => 'كود الموزع';
+
+  @override
+  String get labelCompanyAddress => 'عنوان الشركة';
+
+  @override
+  String get labelSorResult => 'SorResult (كما في الملف)';
+
+  @override
+  String get labelSorDate => 'آخر نقل عهدة';
+
+  @override
+  String get labelCcResult => 'نتيجة الكول سنتر';
+
+  @override
+  String get labelCcApp => 'تاريخ آخر حالة من تطبيق الشركة';
+
+  @override
+  String get labelReceiving => 'تاريخ الوصول للفرع';
+
+  @override
+  String get labelFirstDay => 'أول يوم تحت التسليم';
+
+  @override
+  String get labelFinal => 'آخر ميعاد';
+
+  @override
+  String get labelFinalGov => 'تاريخ FinalGov';
+
+  @override
+  String get labelCustodyStatus => 'حالة العهدة';
+
+  @override
+  String get labelOrigin => 'المصدر';
+
+  @override
+  String get labelDestination => 'وجهة التسليم';
+
+  @override
+  String get labelLocalNotes => 'ملاحظات';
+
+  @override
+  String get notesHint => 'اكتب ملاحظة عن الكارت';
+
+  @override
+  String get notesEmpty => 'لا توجد ملاحظات';
+
+  @override
+  String get notesEdit => 'تعديل الملاحظات';
+
+  @override
+  String get notesSave => 'حفظ';
+
+  @override
+  String get notesCancel => 'إلغاء';
+
+  @override
+  String get labelPhone => 'التليفون';
+
+  @override
+  String get labelAppointment => 'الموعد';
+
+  @override
+  String get labelAppointmentAddress => 'عنوان الموعد';
+
+  @override
+  String get appointmentMandatory => 'إجباري';
+
+  @override
+  String get appointmentFlexible => 'مرن';
+
+  @override
+  String get labelContactAttempts => 'محاولات الاتصال';
+
+  @override
+  String get labelDeliveryAttempts => 'محاولات التسليم';
+
+  @override
+  String get labelClosing => 'التقفيل';
+
+  @override
+  String get closingClosed => 'اتقفل في سيستم الشركة';
+
+  @override
+  String get closingNotClosed => 'لم يتقفل بعد';
+
+  @override
+  String get labelVoucher => 'الإيصال';
+
+  @override
+  String get voucherHandedOver => 'تم تسليمه';
+
+  @override
+  String get voucherPending => 'لم يُسلَّم';
+
+  @override
+  String get labelReturnReason => 'سبب الإرجاع';
+
+  @override
+  String cardFinalDate(String date) {
+    return 'آخر ميعاد: $date';
+  }
 }

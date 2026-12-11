@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart' show GlobalMaterialLocalizations;
 import 'package:intl/intl.dart' as intl;
 
 import 'app_localizations_ar.dart';
@@ -232,6 +232,456 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Something went wrong. Please try again.'**
   String get errorUnexpected;
+
+  /// No description provided for @cardsSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search by ZIP5, name or bank / card'**
+  String get cardsSearchHint;
+
+  /// No description provided for @cardsSummaryInCustody.
+  ///
+  /// In en, this message translates to:
+  /// **'In custody'**
+  String get cardsSummaryInCustody;
+
+  /// No description provided for @cardsSummaryMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Not in latest file'**
+  String get cardsSummaryMissing;
+
+  /// No description provided for @filterAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get filterAll;
+
+  /// No description provided for @custodyInCustody.
+  ///
+  /// In en, this message translates to:
+  /// **'In custody'**
+  String get custodyInCustody;
+
+  /// No description provided for @custodyNotInLatestFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Not in latest file'**
+  String get custodyNotInLatestFile;
+
+  /// No description provided for @custodyRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed'**
+  String get custodyRemoved;
+
+  /// No description provided for @custodyReturned.
+  ///
+  /// In en, this message translates to:
+  /// **'Returned to company'**
+  String get custodyReturned;
+
+  /// No description provided for @custodyDelivered.
+  ///
+  /// In en, this message translates to:
+  /// **'Delivered'**
+  String get custodyDelivered;
+
+  /// No description provided for @destinationCustomer.
+  ///
+  /// In en, this message translates to:
+  /// **'Customer'**
+  String get destinationCustomer;
+
+  /// No description provided for @destinationBankBranch.
+  ///
+  /// In en, this message translates to:
+  /// **'Bank branch'**
+  String get destinationBankBranch;
+
+  /// No description provided for @cardsResetFilters.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset'**
+  String get cardsResetFilters;
+
+  /// No description provided for @cardsEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No cards yet'**
+  String get cardsEmptyTitle;
+
+  /// No description provided for @cardsEmptyDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Import the daily Excel file to see your cards here.'**
+  String get cardsEmptyDescription;
+
+  /// No description provided for @cardsNoResultsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching cards'**
+  String get cardsNoResultsTitle;
+
+  /// No description provided for @cardsNoResultsDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Try a different search or reset the filters.'**
+  String get cardsNoResultsDescription;
+
+  /// No description provided for @cardsRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get cardsRetry;
+
+  /// No description provided for @cardsMissingHint.
+  ///
+  /// In en, this message translates to:
+  /// **'This card is absent from the latest Excel file. That does not mean it was delivered or returned.'**
+  String get cardsMissingHint;
+
+  /// No description provided for @badgeUrgent.
+  ///
+  /// In en, this message translates to:
+  /// **'Urgent'**
+  String get badgeUrgent;
+
+  /// No description provided for @cardNoName.
+  ///
+  /// In en, this message translates to:
+  /// **'No name'**
+  String get cardNoName;
+
+  /// No description provided for @cardNoAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'No address'**
+  String get cardNoAddress;
+
+  /// No description provided for @cardImportedStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Imported status'**
+  String get cardImportedStatus;
+
+  /// No description provided for @originImported.
+  ///
+  /// In en, this message translates to:
+  /// **'Imported from Excel'**
+  String get originImported;
+
+  /// No description provided for @originManual.
+  ///
+  /// In en, this message translates to:
+  /// **'Added manually'**
+  String get originManual;
+
+  /// No description provided for @addressKindCorrected.
+  ///
+  /// In en, this message translates to:
+  /// **'Corrected address (local)'**
+  String get addressKindCorrected;
+
+  /// No description provided for @addressKindRoute.
+  ///
+  /// In en, this message translates to:
+  /// **'Route address (local)'**
+  String get addressKindRoute;
+
+  /// No description provided for @partyCustomer.
+  ///
+  /// In en, this message translates to:
+  /// **'Customer'**
+  String get partyCustomer;
+
+  /// No description provided for @partySupervisor.
+  ///
+  /// In en, this message translates to:
+  /// **'Supervisor'**
+  String get partySupervisor;
+
+  /// No description provided for @valueYes.
+  ///
+  /// In en, this message translates to:
+  /// **'Yes'**
+  String get valueYes;
+
+  /// No description provided for @detailsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Card details'**
+  String get detailsTitle;
+
+  /// No description provided for @detailsNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Card not found'**
+  String get detailsNotFound;
+
+  /// No description provided for @detailsCompanySection.
+  ///
+  /// In en, this message translates to:
+  /// **'Company data (imported)'**
+  String get detailsCompanySection;
+
+  /// No description provided for @detailsCompanyNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Taken from the company Excel file exactly as imported. Read-only.'**
+  String get detailsCompanyNote;
+
+  /// No description provided for @detailsCustodySection.
+  ///
+  /// In en, this message translates to:
+  /// **'Custody'**
+  String get detailsCustodySection;
+
+  /// No description provided for @detailsLocalSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Local data'**
+  String get detailsLocalSection;
+
+  /// No description provided for @detailsLocalNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved on this device only. It never changes the company record.'**
+  String get detailsLocalNote;
+
+  /// No description provided for @labelZip5.
+  ///
+  /// In en, this message translates to:
+  /// **'ZIP5'**
+  String get labelZip5;
+
+  /// No description provided for @labelCustomerName.
+  ///
+  /// In en, this message translates to:
+  /// **'Customer name'**
+  String get labelCustomerName;
+
+  /// No description provided for @labelIssueText.
+  ///
+  /// In en, this message translates to:
+  /// **'Bank / card type'**
+  String get labelIssueText;
+
+  /// No description provided for @labelIssueCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Card type code'**
+  String get labelIssueCode;
+
+  /// No description provided for @labelIssueType.
+  ///
+  /// In en, this message translates to:
+  /// **'Delivery type'**
+  String get labelIssueType;
+
+  /// No description provided for @labelRunner.
+  ///
+  /// In en, this message translates to:
+  /// **'Runner code'**
+  String get labelRunner;
+
+  /// No description provided for @labelCompanyAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Company address'**
+  String get labelCompanyAddress;
+
+  /// No description provided for @labelSorResult.
+  ///
+  /// In en, this message translates to:
+  /// **'SorResult (as imported)'**
+  String get labelSorResult;
+
+  /// No description provided for @labelSorDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Last custody transfer'**
+  String get labelSorDate;
+
+  /// No description provided for @labelCcResult.
+  ///
+  /// In en, this message translates to:
+  /// **'Call center result'**
+  String get labelCcResult;
+
+  /// No description provided for @labelCcApp.
+  ///
+  /// In en, this message translates to:
+  /// **'Last company app status date'**
+  String get labelCcApp;
+
+  /// No description provided for @labelReceiving.
+  ///
+  /// In en, this message translates to:
+  /// **'Arrived at branch'**
+  String get labelReceiving;
+
+  /// No description provided for @labelFirstDay.
+  ///
+  /// In en, this message translates to:
+  /// **'First day under delivery'**
+  String get labelFirstDay;
+
+  /// No description provided for @labelFinal.
+  ///
+  /// In en, this message translates to:
+  /// **'Final date'**
+  String get labelFinal;
+
+  /// No description provided for @labelFinalGov.
+  ///
+  /// In en, this message translates to:
+  /// **'FinalGov date'**
+  String get labelFinalGov;
+
+  /// No description provided for @labelCustodyStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Custody status'**
+  String get labelCustodyStatus;
+
+  /// No description provided for @labelOrigin.
+  ///
+  /// In en, this message translates to:
+  /// **'Origin'**
+  String get labelOrigin;
+
+  /// No description provided for @labelDestination.
+  ///
+  /// In en, this message translates to:
+  /// **'Delivery destination'**
+  String get labelDestination;
+
+  /// No description provided for @labelLocalNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes'**
+  String get labelLocalNotes;
+
+  /// No description provided for @notesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Write a note about this card'**
+  String get notesHint;
+
+  /// No description provided for @notesEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No notes'**
+  String get notesEmpty;
+
+  /// No description provided for @notesEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit notes'**
+  String get notesEdit;
+
+  /// No description provided for @notesSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get notesSave;
+
+  /// No description provided for @notesCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get notesCancel;
+
+  /// No description provided for @labelPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone'**
+  String get labelPhone;
+
+  /// No description provided for @labelAppointment.
+  ///
+  /// In en, this message translates to:
+  /// **'Appointment'**
+  String get labelAppointment;
+
+  /// No description provided for @labelAppointmentAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Appointment address'**
+  String get labelAppointmentAddress;
+
+  /// No description provided for @appointmentMandatory.
+  ///
+  /// In en, this message translates to:
+  /// **'Mandatory'**
+  String get appointmentMandatory;
+
+  /// No description provided for @appointmentFlexible.
+  ///
+  /// In en, this message translates to:
+  /// **'Flexible'**
+  String get appointmentFlexible;
+
+  /// No description provided for @labelContactAttempts.
+  ///
+  /// In en, this message translates to:
+  /// **'Contact attempts'**
+  String get labelContactAttempts;
+
+  /// No description provided for @labelDeliveryAttempts.
+  ///
+  /// In en, this message translates to:
+  /// **'Delivery attempts'**
+  String get labelDeliveryAttempts;
+
+  /// No description provided for @labelClosing.
+  ///
+  /// In en, this message translates to:
+  /// **'Closing'**
+  String get labelClosing;
+
+  /// No description provided for @closingClosed.
+  ///
+  /// In en, this message translates to:
+  /// **'Closed in company system'**
+  String get closingClosed;
+
+  /// No description provided for @closingNotClosed.
+  ///
+  /// In en, this message translates to:
+  /// **'Not closed yet'**
+  String get closingNotClosed;
+
+  /// No description provided for @labelVoucher.
+  ///
+  /// In en, this message translates to:
+  /// **'Voucher'**
+  String get labelVoucher;
+
+  /// No description provided for @voucherHandedOver.
+  ///
+  /// In en, this message translates to:
+  /// **'Handed over'**
+  String get voucherHandedOver;
+
+  /// No description provided for @voucherPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Not handed over'**
+  String get voucherPending;
+
+  /// No description provided for @labelReturnReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Return reason'**
+  String get labelReturnReason;
+
+  /// No description provided for @cardFinalDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Final: {date}'**
+  String cardFinalDate(String date);
 }
 
 class _AppLocalizationsDelegate
