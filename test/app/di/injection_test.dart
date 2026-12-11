@@ -5,6 +5,7 @@ import 'package:smart_runner/app/config/app_config.dart';
 import 'package:smart_runner/app/di/injection.dart';
 import 'package:smart_runner/app/error/app_error_handler.dart';
 import 'package:smart_runner/core/logging/app_logger.dart';
+import 'package:smart_runner/features/excel_import/data/card_import_service.dart';
 import 'package:smart_runner/features/settings/presentation/cubit/app_preferences_cubit.dart';
 
 import '../../helpers/test_helpers.dart';
@@ -20,6 +21,7 @@ void main() {
 
     expect(getIt<AppConfig>(), same(testConfig));
     expect(getIt.isRegistered<AppLogger>(), isTrue);
+    expect(getIt.isRegistered<CardImportService>(), isTrue);
     expect(getIt<AppErrorHandler>(), same(getIt<AppErrorHandler>()));
   });
 

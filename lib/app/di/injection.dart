@@ -37,7 +37,11 @@ void registerAppDependencies(GetIt getIt) {
         isProduction: getIt<AppConfig>().isProduction,
       ),
     )
-    ..registerFactory<GoRouter>(createAppRouter)
+    ..registerFactory<GoRouter>(
+      () => createAppRouter(
+        createImportService: () => getIt<CardImportService>(),
+      ),
+    )
     ..registerFactory<AppPreferencesCubit>(AppPreferencesCubit.new)
     ..registerLazySingleton<CardImportService>(
       () => CardImportService(database: getIt<AppDatabase>()),

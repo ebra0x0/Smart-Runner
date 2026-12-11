@@ -67,8 +67,8 @@ abstract class AppLocalizations {
 
   final String localeName;
 
-  static AppLocalizations of(BuildContext context) {
-    return Localizations.of<AppLocalizations>(context, AppLocalizations)!;
+  static AppLocalizations? of(BuildContext context) {
+    return Localizations.of<AppLocalizations>(context, AppLocalizations);
   }
 
   static const LocalizationsDelegate<AppLocalizations> delegate =
@@ -478,6 +478,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This card is absent from the latest Excel file. That does not mean it was delivered or returned.'**
   String get cardsMissingHint;
+
+  /// No description provided for @missingCardDecisionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'What do you want to do with this card?'**
+  String get missingCardDecisionTitle;
+
+  /// No description provided for @missingCardKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep in app'**
+  String get missingCardKeep;
+
+  /// No description provided for @missingCardRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get missingCardRemove;
+
+  /// No description provided for @missingCardRemoveDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'The card will be hidden from the active custody lists. Its local data will be kept.'**
+  String get missingCardRemoveDescription;
+
+  /// No description provided for @missingCardResolved.
+  ///
+  /// In en, this message translates to:
+  /// **'Card decision saved'**
+  String get missingCardResolved;
 
   /// No description provided for @badgeUrgent.
   ///

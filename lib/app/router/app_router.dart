@@ -5,6 +5,7 @@ import 'package:smart_runner/app/shell/app_shell.dart';
 import 'package:smart_runner/features/cards/presentation/pages/card_details_page.dart';
 import 'package:smart_runner/features/cards/presentation/pages/cards_page.dart';
 import 'package:smart_runner/features/closing/presentation/pages/closing_page.dart';
+import 'package:smart_runner/features/excel_import/data/card_import_service.dart';
 import 'package:smart_runner/features/excel_import/presentation/pages/excel_import_page.dart';
 import 'package:smart_runner/features/follow_ups/presentation/pages/follow_ups_page.dart';
 import 'package:smart_runner/features/route/presentation/pages/route_page.dart';
@@ -18,7 +19,10 @@ import 'package:smart_runner/features/today/presentation/pages/today_page.dart';
 /// Import and Settings are provisional top-level pages until OQ-043 is decided.
 /// Card details is a top-level page pushed above the shell.
 /// There is no authentication redirect: the app has no login flow.
-GoRouter createAppRouter({String initialLocation = RoutePaths.today}) {
+GoRouter createAppRouter({
+  String initialLocation = RoutePaths.today,
+  CardImportService Function()? createImportService,
+}) {
   return GoRouter(
     initialLocation: initialLocation,
     errorBuilder: (context, state) => const NotFoundPage(),
@@ -85,7 +89,8 @@ GoRouter createAppRouter({String initialLocation = RoutePaths.today}) {
       GoRoute(
         path: RoutePaths.excelImport,
         name: RouteNames.excelImport,
-        builder: (context, state) => const ExcelImportPage(),
+        builder: (context, state) =>
+            ExcelImportPage(importService: createImportService?.call()),
       ),
       GoRoute(
         path: RoutePaths.settings,

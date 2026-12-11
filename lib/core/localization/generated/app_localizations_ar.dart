@@ -207,6 +207,22 @@ class AppLocalizationsAr extends AppLocalizations {
       'الكارت ده مش موجود في آخر ملف إكسيل. ده لا يعني إنه اتسلّم أو اترجّع.';
 
   @override
+  String get missingCardDecisionTitle => 'عايز تعمل إيه للكارت ده؟';
+
+  @override
+  String get missingCardKeep => 'الإبقاء في التطبيق';
+
+  @override
+  String get missingCardRemove => 'إزالة';
+
+  @override
+  String get missingCardRemoveDescription =>
+      'الكارت هيتشال من قوائم العهدة النشطة، والبيانات المحلية هتفضل محفوظة.';
+
+  @override
+  String get missingCardResolved => 'تم حفظ قرار الكارت';
+
+  @override
   String get badgeUrgent => 'عاجل';
 
   @override

@@ -2,7 +2,6 @@ import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:get_it/get_it.dart';
 import 'package:smart_runner/core/localization/l10n_extension.dart';
 import 'package:smart_runner/features/excel_import/data/card_import_service.dart';
 import 'package:smart_runner/features/excel_import/domain/entities/import_commit_summary.dart';
@@ -19,7 +18,10 @@ class ExcelImportPage extends StatefulWidget {
 
 class _ExcelImportPageState extends State<ExcelImportPage> {
   late final CardImportService _service =
-      widget.importService ?? GetIt.instance<CardImportService>();
+      widget.importService ??
+      (throw StateError(
+        'CardImportService was not provided to ExcelImportPage.',
+      ));
   Uint8List? _bytes;
   String? _fileName;
   ImportPreview? _preview;

@@ -74,6 +74,40 @@ class _DetailsBody extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(AppSpacing.md),
       children: [
+        if (d.custodyStatus == CustodyStatus.notInLatestFile)
+          _Section(
+            title: l10n.missingCardDecisionTitle,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    Icons.warning_amber_rounded,
+                    size: 18,
+                    color: Theme.of(context).colorScheme.tertiary,
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(child: Text(l10n.cardsMissingHint)),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Wrap(
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.sm,
+                children: [
+                  OutlinedButton(
+                    onPressed: () =>
+                        _resolveMissingCard(context, keepInApp: true),
+                    child: Text(l10n.missingCardKeep),
+                  ),
+                  FilledButton.tonal(
+                    onPressed: () => _confirmRemoveMissingCard(context),
+                    child: Text(l10n.missingCardRemove),
+                  ),
+                ],
+              ),
+            ],
+          ),
         _Section(
           title: l10n.detailsCompanySection,
           note: l10n.detailsCompanyNote,
@@ -102,22 +136,6 @@ class _DetailsBody extends StatelessWidget {
               l10n.labelCustodyStatus,
               l10n.custodyStatusLabel(d.custodyStatus),
             ),
-            if (d.custodyStatus == CustodyStatus.notInLatestFile)
-              Padding(
-                padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(
-                      Icons.warning_amber_rounded,
-                      size: 18,
-                      color: Theme.of(context).colorScheme.tertiary,
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                    Expanded(child: Text(l10n.cardsMissingHint)),
-                  ],
-                ),
-              ),
             _InfoRow(l10n.labelOrigin, l10n.originLabel(d.origin)),
             _InfoRow(
               l10n.labelDestination,
@@ -159,6 +177,47 @@ class _DetailsBody extends StatelessWidget {
         ),
       ],
     );
+  }
+
+  Future<void> _resolveMissingCard(
+    BuildContext context, {
+    required bool keepInApp,
+  }) async {
+    final l10n = context.l10n;
+    final messenger = ScaffoldMessenger.of(context);
+    final ok = await context.read<CardDetailsCubit>().resolveMissingCard(
+      keepInApp: keepInApp,
+    );
+    if (!context.mounted) return;
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(ok ? l10n.missingCardResolved : l10n.errorUnexpected),
+      ),
+    );
+  }
+
+  Future<void> _confirmRemoveMissingCard(BuildContext context) async {
+    final l10n = context.l10n;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(l10n.missingCardRemove),
+        content: Text(l10n.missingCardRemoveDescription),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(l10n.notesCancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(l10n.missingCardRemove),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && context.mounted) {
+      await _resolveMissingCard(context, keepInApp: false);
+    }
   }
 
   List<Widget> _appointmentRows(AppLocalizations l10n, AppointmentInfo a) => [

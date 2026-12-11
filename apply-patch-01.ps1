@@ -1,1 +1,1 @@
-echo $env:GRADLE_USER_HOME
+Select-String -Path ".\apply-patch-01.ps1" -Pattern "org.gradle.java.home|GRADLE_OPTS|JAVA_HOME"

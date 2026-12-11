@@ -40,12 +40,13 @@ CardDetails buildDetails({
   String zip5 = 'AB12C',
   String? localNotes,
   List<LocalAddressInfo> localAddresses = const [],
+  CustodyStatus custodyStatus = CustodyStatus.inCustody,
 }) => CardDetails(
   id: id,
   zip5: zip5,
   customerName: 'Ahmed Ali',
   companyAddress: 'Company street 1',
-  custodyStatus: CustodyStatus.inCustody,
+  custodyStatus: custodyStatus,
   destination: DeliveryDestination.customer,
   origin: CardOrigin.imported,
   isUrgent: false,
@@ -62,6 +63,7 @@ class FakeCardsRepository implements CardsRepository {
   final Map<int, CardDetails> detailsById = {};
   final List<CardsQuery> queries = [];
   final List<({int id, String? notes})> savedNotes = [];
+  final List<({int id, bool keepInApp})> resolvedMissingCards = [];
 
   Object? error;
   bool neverEmits = false;
@@ -111,5 +113,10 @@ class FakeCardsRepository implements CardsRepository {
   Future<void> updateLocalNotes(int cardId, String? notes) async {
     if (failSavingNotes) throw StateError('save failed');
     savedNotes.add((id: cardId, notes: notes));
+  }
+
+  @override
+  Future<void> resolveMissingCard(int cardId, {required bool keepInApp}) async {
+    resolvedMissingCards.add((id: cardId, keepInApp: keepInApp));
   }
 }

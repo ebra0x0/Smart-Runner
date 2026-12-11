@@ -261,6 +261,27 @@ class DriftCardsRepository implements CardsRepository {
     }
   }
 
+  @override
+  Future<void> resolveMissingCard(int cardId, {required bool keepInApp}) async {
+    try {
+      await (_db.update(_db.cards)..where((c) => c.id.equals(cardId))).write(
+        CardsCompanion(
+          custodyStatus: Value(
+            keepInApp ? CustodyStatus.notInLatestFile : CustodyStatus.removed,
+          ),
+          updatedAt: Value(DateTime.now()),
+        ),
+      );
+    } catch (error, stackTrace) {
+      _logger.error(
+        'Resolving missing card failed',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      rethrow;
+    }
+  }
+
   Stream<T> _logged<T>(Stream<T> source, String message) {
     return source.transform(
       StreamTransformer<T, T>.fromHandlers(
