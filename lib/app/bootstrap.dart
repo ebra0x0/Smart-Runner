@@ -8,6 +8,7 @@ import 'package:smart_runner/app/error/app_error.dart';
 import 'package:smart_runner/app/error/app_error_handler.dart';
 import 'package:smart_runner/app/startup_failure_app.dart';
 import 'package:smart_runner/core/logging/developer_logger.dart';
+import 'package:smart_runner/features/cards/domain/repositories/cards_repository.dart';
 import 'package:smart_runner/features/settings/presentation/cubit/app_preferences_cubit.dart';
 
 typedef DependencyConfigurer = void Function(GetIt container, AppConfig config);
@@ -36,6 +37,7 @@ Widget buildRootWidget({
     return App(
       createRouter: () => getIt<GoRouter>(),
       createPreferences: () => getIt<AppPreferencesCubit>(),
+      createCardsRepository: () => getIt<CardsRepository>(),
     );
   } catch (error, stackTrace) {
     // DI may be what failed, so use a standalone logger here.
