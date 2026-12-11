@@ -14,6 +14,11 @@ class ImportCommitSummary {
     required this.changedCards,
     required this.unchangedCards,
     required this.notInLatestFile,
+    this.excludedRows = 0,
+    this.skippedRows = 0,
+    this.currentRunnerCode,
+    this.sourceFileName,
+    this.sheetName,
   });
 
   final int batchId;
@@ -25,6 +30,11 @@ class ImportCommitSummary {
   final int changedCards;
   final int unchangedCards;
   final int notInLatestFile;
+  final int excludedRows;
+  final int skippedRows;
+  final String? currentRunnerCode;
+  final String? sourceFileName;
+  final String? sheetName;
 
   int get processedRows => validRows + invalidRows;
 

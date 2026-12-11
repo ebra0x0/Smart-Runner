@@ -16,6 +16,7 @@ Smart Runner answers one question: **"What should I do right now?"** It imports 
 | Task 2 | Foundation: structure, DI, routing, localization, theme, errors, logging | Complete |
 | Task 3 | Drift/SQLite database layer and `.xlsx` Excel import | Complete |
 | Task 4 | First business feature (Cards / Custody screen) | Not started |
+| Task 5 | Excel import hardening and smart synchronization | Implemented |
 
 **Current HEAD:** `b59209f` — "Task 3: Drift database layer and xlsx-only Excel import" (7 Dec 2026).
 

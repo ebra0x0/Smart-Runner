@@ -1,0 +1,1 @@
+echo $env:GRADLE_USER_HOME

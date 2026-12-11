@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart' show GlobalMaterialLocalizations;
 import 'package:intl/intl.dart' as intl;
 
 import 'app_localizations_ar.dart';
@@ -78,8 +78,7 @@ abstract class AppLocalizations {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
-  /// and GlobalWidgetsLocalizations.delegate.
+  /// GlobalMaterialLocalizations.delegates.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
@@ -87,9 +86,7 @@ abstract class AppLocalizations {
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
         delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
+        ...GlobalMaterialLocalizations.delegates,
       ];
 
   /// A list of this localizations delegate's supported locales.
@@ -235,6 +232,144 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Something went wrong. Please try again.'**
   String get errorUnexpected;
+
+  /// No description provided for @importSelectFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Select Excel file'**
+  String get importSelectFile;
+
+  /// No description provided for @importFile.
+  ///
+  /// In en, this message translates to:
+  /// **'File'**
+  String get importFile;
+
+  /// No description provided for @importSheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Sheet'**
+  String get importSheet;
+
+  /// No description provided for @importCurrentRunner.
+  ///
+  /// In en, this message translates to:
+  /// **'Current runner'**
+  String get importCurrentRunner;
+
+  /// No description provided for @importNotConfigured.
+  ///
+  /// In en, this message translates to:
+  /// **'Not configured'**
+  String get importNotConfigured;
+
+  /// No description provided for @importConfirmRunner.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm runner'**
+  String get importConfirmRunner;
+
+  /// No description provided for @importTotalRows.
+  ///
+  /// In en, this message translates to:
+  /// **'Total source rows'**
+  String get importTotalRows;
+
+  /// No description provided for @importIncludedRows.
+  ///
+  /// In en, this message translates to:
+  /// **'Included rows'**
+  String get importIncludedRows;
+
+  /// No description provided for @importExcludedRows.
+  ///
+  /// In en, this message translates to:
+  /// **'Excluded rows'**
+  String get importExcludedRows;
+
+  /// No description provided for @importValidRows.
+  ///
+  /// In en, this message translates to:
+  /// **'Valid rows'**
+  String get importValidRows;
+
+  /// No description provided for @importInvalidRows.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid rows'**
+  String get importInvalidRows;
+
+  /// No description provided for @importDuplicateRows.
+  ///
+  /// In en, this message translates to:
+  /// **'Duplicate records'**
+  String get importDuplicateRows;
+
+  /// No description provided for @importDistinctRunners.
+  ///
+  /// In en, this message translates to:
+  /// **'Distinct runner codes'**
+  String get importDistinctRunners;
+
+  /// No description provided for @importHeaderMapping.
+  ///
+  /// In en, this message translates to:
+  /// **'Header mapping'**
+  String get importHeaderMapping;
+
+  /// No description provided for @importUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown'**
+  String get importUnknown;
+
+  /// No description provided for @importConfirmInvalidRows.
+  ///
+  /// In en, this message translates to:
+  /// **'Exclude invalid rows and continue'**
+  String get importConfirmInvalidRows;
+
+  /// No description provided for @importCommit.
+  ///
+  /// In en, this message translates to:
+  /// **'Import snapshot'**
+  String get importCommit;
+
+  /// No description provided for @importing.
+  ///
+  /// In en, this message translates to:
+  /// **'Importing...'**
+  String get importing;
+
+  /// No description provided for @importSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Import completed'**
+  String get importSuccess;
+
+  /// No description provided for @importNewCards.
+  ///
+  /// In en, this message translates to:
+  /// **'New cards'**
+  String get importNewCards;
+
+  /// No description provided for @importUpdatedCards.
+  ///
+  /// In en, this message translates to:
+  /// **'Updated cards'**
+  String get importUpdatedCards;
+
+  /// No description provided for @importUnchangedCards.
+  ///
+  /// In en, this message translates to:
+  /// **'Unchanged cards'**
+  String get importUnchangedCards;
+
+  /// No description provided for @importMissingCards.
+  ///
+  /// In en, this message translates to:
+  /// **'Missing from this snapshot'**
+  String get importMissingCards;
 }
 
 class _AppLocalizationsDelegate

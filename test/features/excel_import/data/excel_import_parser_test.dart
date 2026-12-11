@@ -1,9 +1,14 @@
 import 'dart:typed_data';
 
 import 'package:excel/excel.dart' as xlsx;
+import 'package:drift/native.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:smart_runner/core/database/app_database.dart'
+    show AppDatabase, CardsCompanion, LocalAddressesCompanion;
 import 'package:smart_runner/core/database/enums/database_enums.dart';
 import 'package:smart_runner/features/excel_import/data/excel_import_parser.dart';
+import 'package:smart_runner/features/excel_import/data/card_import_service.dart';
 
 Uint8List workbookBytes(List<List<String>> rows) {
   final workbook = xlsx.Excel.createExcel();
@@ -123,5 +128,145 @@ void main() {
       result.rows.single.issueCodes,
       contains(ImportIssueCode.missingZip5),
     );
+  });
+
+  test('normalizes approved separators and aliases explicitly', () {
+    expect(normalizeHeader('  First__-  Day  '), 'first day');
+    expect(normalizeHeader('كود الموزع'), 'كود الموزع');
+    expect(approvedEnglishAliases['Runner Code'], 'RUNNER');
+    expect(approvedEnglishAliases['Sor Date'], 'SorDate');
+    expect(approvedEnglishAliases['First Day'], 'FirstDay');
+    expect(approvedArabicAliases['كود الموزع'], 'RUNNER');
+  });
+
+  test('maps approved aliases but keeps unknown headers unknown', () {
+    final bytes = workbookBytes([
+      ['ZIP5', 'Runner Code', 'رقم البطاقة'],
+      ['QB0IQ', '00125', 'ignored duplicate meaning'],
+    ]);
+
+    final result = parser.parse(fileName: 'test-db.xlsx', bytes: bytes);
+
+    expect(result.columnMapping['Runner Code'], 'RUNNER');
+    expect(result.columnMapping['رقم البطاقة'], 'ZIP5');
+    expect(
+      result.ambiguousMappings.where(
+        (mapping) => mapping.canonicalField == 'ZIP5',
+      ),
+      isNotEmpty,
+    );
+  });
+
+  test('detects headers below introductory rows', () {
+    final bytes = workbookBytes([
+      ['Daily card snapshot'],
+      [],
+      ['NAME', 'ZIP5', 'RUNNER'],
+      ['A Customer', 'QB0IQ', '00125'],
+    ]);
+
+    final result = parser.parse(fileName: 'test-db.xlsx', bytes: bytes);
+
+    expect(result.headerRowNumber, 1);
+    expect(result.rows, hasLength(1));
+    expect(result.rows.single.normalizedZip5, 'QB0IQ');
+  });
+
+  test(
+    'runner preview filters other runners and confirms leading zeros',
+    () async {
+      final database = AppDatabase(NativeDatabase.memory());
+      addTearDown(database.close);
+      final service = CardImportService(database: database);
+      final bytes = workbookBytes([
+        ['ZIP5', 'RUNNER', 'NAME'],
+        ['QB0IQ', '00125', 'Included'],
+        ['AB12C', '00126', 'Excluded'],
+        ['NV6X4', '00125', 'Included two'],
+      ]);
+
+      final preview = service.previewFile(
+        fileName: 'runners.xlsx',
+        bytes: bytes,
+      );
+
+      expect(preview.distinctRunnerCodes, ['00125', '00126']);
+      expect(preview.runnerCode, isNull);
+      expect(preview.needsRunnerConfirmation, isFalse);
+
+      service.configureRunner('00125');
+      final configured = service.previewFile(
+        fileName: 'runners.xlsx',
+        bytes: bytes,
+      );
+      expect(configured.includedRows, 2);
+      expect(configured.excludedRows, 1);
+    },
+  );
+
+  test(
+    'single runner file requests explicit confirmation when runner is not configured',
+    () {
+      final bytes = workbookBytes([
+        ['ZIP5', 'RUNNER', 'NAME'],
+        ['QB0IQ', '00125', 'Included'],
+      ]);
+      final database = AppDatabase(NativeDatabase.memory());
+      addTearDown(database.close);
+      final service = CardImportService(database: database);
+
+      final preview = service.previewFile(
+        fileName: 'runner.xlsx',
+        bytes: bytes,
+      );
+
+      expect(preview.runnerCode, '00125');
+      expect(preview.needsRunnerConfirmation, isTrue);
+    },
+  );
+
+  test('repeat import is idempotent and preserves local card data', () async {
+    final database = AppDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    final service = CardImportService(
+      database: database,
+      currentRunnerCode: '00125',
+    );
+    final bytes = workbookBytes([
+      ['ZIP5', 'RUNNER', 'NAME', 'ADDRESS'],
+      ['QB0IQ', '00125', 'Customer', 'Original address'],
+    ]);
+
+    final first = await service.importFile(
+      fileName: 'cards.xlsx',
+      bytes: bytes,
+    );
+    expect(first.newCards, 1);
+
+    final card = await database.cardsDao.findByZip5('QB0IQ');
+    expect(card, isNotNull);
+    await (database.update(database.cards)
+          ..where((row) => row.id.equals(card!.id)))
+        .write(const CardsCompanion(localNotes: Value('Keep this note')));
+
+    await database
+        .into(database.localAddresses)
+        .insert(
+          LocalAddressesCompanion.insert(
+            cardId: card!.id,
+            kind: LocalAddressKind.corrected,
+            address: 'Locally corrected address',
+          ),
+        );
+
+    final second = await service.importFile(
+      fileName: 'cards.xlsx',
+      bytes: bytes,
+    );
+    expect(second.newCards, 0);
+
+    final preserved = await database.cardsDao.findByZip5('QB0IQ');
+    expect(preserved!.localNotes, 'Keep this note');
+    expect(preserved.companyAddressRaw, 'Original address');
   });
 }

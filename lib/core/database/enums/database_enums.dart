@@ -62,7 +62,17 @@ enum ImportSheetKind { cards, statements, hotList, appointments, unknown }
 
 enum ImportBatchStatus { inProgress, completed, failed }
 
-enum ImportIssueCode { missingZip5, duplicateZip5, invalidDate, missingValue }
+enum ImportIssueCode {
+  missingZip5,
+  invalidZip5,
+  duplicateZip5,
+  invalidDate,
+  missingValue,
+  missingRunner,
+  invalidRunner,
+  ambiguousHeader,
+  missingRequiredColumn,
+}
 
 /// FR-073.
 enum MessageType { approaching, arrived, returned }

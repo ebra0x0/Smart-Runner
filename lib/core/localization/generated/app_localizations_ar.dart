@@ -79,4 +79,73 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get errorUnexpected => 'حدث خطأ غير متوقع. حاول مرة أخرى.';
+
+  @override
+  String get importSelectFile => 'اختيار ملف إكسيل';
+
+  @override
+  String get importFile => 'الملف';
+
+  @override
+  String get importSheet => 'ورقة العمل';
+
+  @override
+  String get importCurrentRunner => 'الموزع الحالي';
+
+  @override
+  String get importNotConfigured => 'غير مضبوط';
+
+  @override
+  String get importConfirmRunner => 'تأكيد الموزع';
+
+  @override
+  String get importTotalRows => 'إجمالي صفوف الملف';
+
+  @override
+  String get importIncludedRows => 'الصفوف المضمَّنة';
+
+  @override
+  String get importExcludedRows => 'الصفوف المستبعدة';
+
+  @override
+  String get importValidRows => 'صفوف صالحة';
+
+  @override
+  String get importInvalidRows => 'صفوف غير صالحة';
+
+  @override
+  String get importDuplicateRows => 'السجلات المكررة';
+
+  @override
+  String get importDistinctRunners => 'أكواد الموزعين المكتشفة';
+
+  @override
+  String get importHeaderMapping => 'ربط الأعمدة';
+
+  @override
+  String get importUnknown => 'غير معروف';
+
+  @override
+  String get importConfirmInvalidRows => 'استبعاد الصفوف غير الصالحة والمتابعة';
+
+  @override
+  String get importCommit => 'استيراد الملف';
+
+  @override
+  String get importing => 'جارٍ الاستيراد...';
+
+  @override
+  String get importSuccess => 'اكتمل الاستيراد';
+
+  @override
+  String get importNewCards => 'كروت جديدة';
+
+  @override
+  String get importUpdatedCards => 'كروت مُحدَّثة';
+
+  @override
+  String get importUnchangedCards => 'كروت دون تغيير';
+
+  @override
+  String get importMissingCards => 'غير موجودة في هذه اللقطة';
 }

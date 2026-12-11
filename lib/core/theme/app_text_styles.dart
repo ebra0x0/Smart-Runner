@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Typography overrides. Only weights are set here: Flutter already selects
 /// script-appropriate line heights for Arabic, and fixing `height` or

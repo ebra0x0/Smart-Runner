@@ -75,3 +75,20 @@ Date-only source fields use `DateOnlyConverter` and are persisted as `yyyy-MM-dd
 `SorDate` uses `WallClockConverter` and is persisted as `yyyy-MM-ddTHH:mm:ss`. It is a local wall-clock value, not a real UTC instant.
 
 Invalid date text remains in the raw fields and is reported in `ImportRows.issueCodesJson`.
+
+## Task 5 hardening
+
+The importer discovers sheets and detects a header row, with explicit UI
+selection as fallback. Header matching is a centralized exact/alias map; duplicate
+canonical mappings block required imports and are never auto-resolved.
+
+Runner filtering occurs before parsing synchronization. The configured runner
+code is trimmed only, preserving leading zeros and exact text identity. Other
+runner records are excluded from ImportRows, card changes and missing-record
+comparison.
+
+The import transaction writes batch, rows and snapshots only after preview
+validation. Invalid rows are stored as issues only when the user explicitly
+allows them to be excluded. Existing cards retain locally owned fields and
+the first imported company address. Missing runner-owned cards receive
+`notInLatestFile`; no official lifecycle transition is applied.

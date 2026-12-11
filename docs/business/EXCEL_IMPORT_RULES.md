@@ -72,3 +72,48 @@ Before committing, show counts of: new, changed, unchanged, not-in-file, invalid
 ## 5. Blocking questions
 
 OQ-004, OQ-015, OQ-022, OQ-027, OQ-028, OQ-033, OQ-047.
+
+## 6. Implemented hardening (Task 5)
+
+The implementation uses only explicit, centralized aliases. It does not use fuzzy
+header matching.
+
+Approved English aliases:
+`Runner`, `Runner Code`, `Distributor`, `Sor Date`, `First Day`, `Final Gov`,
+`CC Result`, `CC App`, and `Issue Type`.
+
+Approved Arabic aliases:
+`كود الموزع`, `الموزع`, `رقم البطاقة`, `اسم العميل`, and `عنوان العميل`.
+
+Canonical headers remain the source names in the dictionary above. Header names
+are normalized by trimming and collapsing whitespace, converting separators
+(`_` or `-`) to spaces, and case-folding only for comparison.
+
+The importer discovers worksheets and scans the first 20 rows for a header row.
+If automatic detection is not sufficient, the user selects the sheet/header
+mapping explicitly. Duplicate mappings for `ZIP5` or `RUNNER` block import.
+Unknown columns remain available as raw/unknown data.
+
+The runner code is text, surrounding whitespace is trimmed, and leading zeros
+are preserved. Import matching uses exact equality. If one runner code is found
+and no runner is configured, the user must confirm it; for multiple runner codes
+the user must select/configure the correct code explicitly. No card from another
+runner enters the import or missing-record comparison.
+
+Supported date text is day-first: `DD/MM/YYYY`, `DD-MM-YYYY`, or `DD.MM.YYYY`.
+Excel date serial values and Excel date/datetime cells are also converted.
+Ambiguous or invalid dates remain raw and produce blocking validation issues.
+`SorDate` supports optional 12-hour `AM`/`PM` time suffixes.
+
+Before commit, the preview shows source rows, included/excluded rows, runner
+codes, valid/invalid/duplicate rows, mappings, and unknown columns. Invalid rows
+must be explicitly confirmed for exclusion. Duplicate ZIP5 and missing/ambiguous
+required `ZIP5` or `RUNNER` mappings block commit.
+
+For database synchronization, only ZIP5-matched valid rows for the configured
+runner are created or updated. Existing company-address data is preserved;
+locally maintained notes, addresses, phones, appointments, attempts, closing
+and voucher data are not changed. Cards absent from the included snapshot are
+only marked `notInLatestFile` and no official delivered/returned/closed action
+is taken. Manual cards and cards owned by another runner are excluded from
+missing-record marking.
