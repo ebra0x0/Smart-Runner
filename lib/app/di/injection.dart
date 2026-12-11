@@ -6,12 +6,15 @@ import 'package:smart_runner/app/router/app_router.dart';
 import 'package:smart_runner/core/database/app_database.dart';
 import 'package:smart_runner/core/logging/app_logger.dart';
 import 'package:smart_runner/core/logging/developer_logger.dart';
+import 'package:smart_runner/features/cards/data/drift_cards_repository.dart';
+import 'package:smart_runner/features/cards/domain/repositories/cards_repository.dart';
 import 'package:smart_runner/features/excel_import/data/card_import_service.dart';
 import 'package:smart_runner/features/settings/presentation/cubit/app_preferences_cubit.dart';
 
 void configureDependencies(GetIt getIt, AppConfig config) {
   registerCoreDependencies(getIt, config);
   registerAppDependencies(getIt);
+  registerCardsDependencies(getIt);
 }
 
 void registerCoreDependencies(GetIt getIt, AppConfig config) {
@@ -39,4 +42,15 @@ void registerAppDependencies(GetIt getIt) {
     ..registerLazySingleton<CardImportService>(
       () => CardImportService(database: getIt<AppDatabase>()),
     );
+}
+
+/// Cards feature. Lazy, so the database is not opened until a Cards screen
+/// actually needs it.
+void registerCardsDependencies(GetIt getIt) {
+  getIt.registerLazySingleton<CardsRepository>(
+    () => DriftCardsRepository(
+      database: getIt<AppDatabase>(),
+      logger: getIt<AppLogger>(),
+    ),
+  );
 }

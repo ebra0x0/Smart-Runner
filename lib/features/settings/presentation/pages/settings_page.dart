@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:smart_runner/core/localization/l10n_extension.dart';
 import 'package:smart_runner/core/theme/app_spacing.dart';

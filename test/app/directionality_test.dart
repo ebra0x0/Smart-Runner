@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_runner/app/shell/app_shell.dart';
 import 'package:smart_runner/core/localization/generated/app_localizations_ar.dart';
