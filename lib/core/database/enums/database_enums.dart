@@ -44,6 +44,8 @@ enum ContactOutcome {
   newAppointmentRequested,
 }
 
+enum ContactChannel { unknown, phoneCall, whatsapp }
+
 /// Dimension D of CARD_STATE_MODEL.md / FR-054.
 enum DeliveryAttemptOutcome {
   delivered,

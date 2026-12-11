@@ -83,6 +83,7 @@ class CardDetailsCubit extends Cubit<CardDetailsState> {
 
   Future<bool> addContactAttempt({
     required ContactOutcome outcome,
+    required ContactChannel channel,
     String? note,
     String? learnedPhone,
     String? learnedAddress,
@@ -92,6 +93,7 @@ class CardDetailsCubit extends Cubit<CardDetailsState> {
         cardId: _cardId,
         attemptedAt: DateTime.now(),
         outcome: outcome,
+        channel: channel,
         note: note,
         learnedPhone: learnedPhone,
         learnedAddress: learnedAddress,
@@ -120,7 +122,7 @@ class CardDetailsCubit extends Cubit<CardDetailsState> {
     }
   }
 
-  Future<bool> saveAppointment({
+  Future<AppointmentSaveResult> saveAppointment({
     required DateTime date,
     required AppointmentSource source,
     required bool isMandatory,
@@ -128,7 +130,10 @@ class CardDetailsCubit extends Cubit<CardDetailsState> {
     String? note,
   }) async {
     try {
-      await _followUpsRepository?.saveAppointment(
+      if (_followUpsRepository == null) {
+        return AppointmentSaveResult.repositoryUnavailable;
+      }
+      return await _followUpsRepository.saveAppointment(
         cardId: _cardId,
         appointmentDate: date,
         source: source,
@@ -137,9 +142,8 @@ class CardDetailsCubit extends Cubit<CardDetailsState> {
         addressLabel: addressLabel,
         note: note,
       );
-      return _followUpsRepository != null;
     } catch (_) {
-      return false;
+      return AppointmentSaveResult.failure;
     }
   }
 

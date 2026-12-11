@@ -25,12 +25,16 @@ class AppointmentInfo {
     required this.source,
     required this.isMandatory,
     this.addressLabel,
+    this.note,
+    this.createdVia,
   });
 
   final DateTime date;
   final AppointmentSource source;
   final bool isMandatory;
   final String? addressLabel;
+  final String? note;
+  final AppointmentCreatedVia? createdVia;
 }
 
 /// Closing / voucher dimension (E). Display only; this task never writes it.

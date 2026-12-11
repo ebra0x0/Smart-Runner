@@ -1,6 +1,13 @@
 import 'package:smart_runner/core/database/enums/database_enums.dart';
 import 'package:smart_runner/features/follow_ups/domain/entities/follow_up.dart';
 
+enum AppointmentSaveResult {
+  saved,
+  customerAppointmentPriority,
+  failure,
+  repositoryUnavailable,
+}
+
 abstract interface class FollowUpsRepository {
   Stream<List<FollowUpReminder>> watchFollowUps({bool completed = false});
   Stream<List<FollowUpReminder>> watchCardFollowUps(int cardId);
@@ -27,6 +34,7 @@ abstract interface class FollowUpsRepository {
     required int cardId,
     required DateTime attemptedAt,
     required ContactOutcome outcome,
+    required ContactChannel channel,
     String? note,
     String? learnedPhone,
     String? learnedAddress,
@@ -34,7 +42,7 @@ abstract interface class FollowUpsRepository {
   Future<void> addPhone(int cardId, String phone, {String? note});
   Future<void> addAddress(int cardId, String address, {String? note});
 
-  Future<void> saveAppointment({
+  Future<AppointmentSaveResult> saveAppointment({
     required int cardId,
     required DateTime appointmentDate,
     required AppointmentSource source,

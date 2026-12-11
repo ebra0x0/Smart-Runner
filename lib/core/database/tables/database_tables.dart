@@ -148,6 +148,7 @@ class Appointments extends Table {
   TextColumn get appointmentDate => text().map(const DateOnlyConverter())();
   TextColumn get addressLabel => text().nullable()();
   BoolColumn get isMandatory => boolean().withDefault(const Constant(true))();
+  BoolColumn get isActive => boolean().withDefault(const Constant(true))();
   TextColumn get note => text().nullable()();
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
   DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
@@ -158,6 +159,9 @@ class ContactAttempts extends Table {
   IntColumn get cardId => integer().references(Cards, #id)();
   DateTimeColumn get attemptedAt => dateTime()();
   TextColumn get outcome => textEnum<ContactOutcome>()();
+  TextColumn get channel => textEnum<ContactChannel>().withDefault(
+    Constant(ContactChannel.unknown.name),
+  )();
   TextColumn get note => text().nullable()();
   TextColumn get learnedPhone => text().nullable()();
   TextColumn get learnedAddress => text().nullable()();

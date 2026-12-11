@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:smart_runner/features/follow_ups/domain/entities/follow_up.dart';
 import 'package:smart_runner/features/follow_ups/domain/repositories/follow_ups_repository.dart';
 import 'package:smart_runner/features/follow_ups/presentation/cubit/follow_ups_state.dart';
 
@@ -8,47 +9,70 @@ class FollowUpsCubit extends Cubit<FollowUpsState> {
   FollowUpsCubit(this._repository) : super(const FollowUpsState());
 
   final FollowUpsRepository _repository;
-  StreamSubscription<dynamic>? _pendingSub;
-  StreamSubscription<dynamic>? _completedSub;
+  StreamSubscription<List<FollowUpReminder>>? _pendingSub;
+  StreamSubscription<List<FollowUpReminder>>? _completedSub;
+  int _startGeneration = 0;
+  bool _pendingError = false;
+  bool _completedError = false;
 
-  void start() {
+  Future<void> start() async {
+    final generation = ++_startGeneration;
+    await _pendingSub?.cancel();
+    await _completedSub?.cancel();
+    _pendingSub = null;
+    _completedSub = null;
+    _pendingError = false;
+    _completedError = false;
     emit(const FollowUpsState());
-    _pendingSub?.cancel();
-    _completedSub?.cancel();
     var pendingLoaded = false;
     var completedLoaded = false;
-    void maybeEmit(List<dynamic>? pending, List<dynamic>? completed) {
-      if (pendingLoaded && completedLoaded) {
+    List<FollowUpReminder>? pending;
+    List<FollowUpReminder>? completed;
+    void maybeEmit() {
+      if (generation != _startGeneration) return;
+      if (_pendingError || _completedError) {
+        emit(const FollowUpsState(status: FollowUpsStatus.failure));
+      } else if (pendingLoaded && completedLoaded) {
         emit(
           FollowUpsState(
             status: FollowUpsStatus.success,
-            pending: pending!.cast(),
-            completed: completed!.cast(),
+            pending: pending!,
+            completed: completed!,
           ),
         );
       }
     }
 
-    List<dynamic>? pending;
-    List<dynamic>? completed;
-    _pendingSub = _repository.watchFollowUps(completed: false).listen(
-      (value) {
-        pending = value;
-        pendingLoaded = true;
-        maybeEmit(pending, completed);
-      },
-      onError: (_) =>
-          emit(const FollowUpsState(status: FollowUpsStatus.failure)),
-    );
-    _completedSub = _repository.watchFollowUps(completed: true).listen(
-      (value) {
-        completed = value;
-        completedLoaded = true;
-        maybeEmit(pending, completed);
-      },
-      onError: (_) =>
-          emit(const FollowUpsState(status: FollowUpsStatus.failure)),
-    );
+    _pendingSub = _repository
+        .watchFollowUps(completed: false)
+        .listen(
+          (value) {
+            if (generation != _startGeneration) return;
+            pending = value;
+            pendingLoaded = true;
+            maybeEmit();
+          },
+          onError: (Object _, StackTrace __) {
+            if (generation != _startGeneration) return;
+            _pendingError = true;
+            maybeEmit();
+          },
+        );
+    _completedSub = _repository
+        .watchFollowUps(completed: true)
+        .listen(
+          (value) {
+            if (generation != _startGeneration) return;
+            completed = value;
+            completedLoaded = true;
+            maybeEmit();
+          },
+          onError: (Object _, StackTrace __) {
+            if (generation != _startGeneration) return;
+            _completedError = true;
+            maybeEmit();
+          },
+        );
   }
 
   Future<bool> create({
@@ -89,8 +113,23 @@ class FollowUpsCubit extends Cubit<FollowUpsState> {
     }
   }
 
-  Future<void> complete(int id) => _repository.completeFollowUp(id);
-  Future<void> delete(int id) => _repository.deleteFollowUp(id);
+  Future<bool> complete(int id) async {
+    try {
+      await _repository.completeFollowUp(id);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> delete(int id) async {
+    try {
+      await _repository.deleteFollowUp(id);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
 
   @override
   Future<void> close() async {

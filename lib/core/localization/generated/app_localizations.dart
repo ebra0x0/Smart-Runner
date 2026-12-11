@@ -1061,6 +1061,30 @@ abstract class AppLocalizations {
   /// **'New appointment requested'**
   String get contactNewAppointment;
 
+  /// No description provided for @contactChannel.
+  ///
+  /// In en, this message translates to:
+  /// **'Communication channel'**
+  String get contactChannel;
+
+  /// No description provided for @contactChannelUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown'**
+  String get contactChannelUnknown;
+
+  /// No description provided for @contactChannelPhoneCall.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone call'**
+  String get contactChannelPhoneCall;
+
+  /// No description provided for @contactChannelWhatsapp.
+  ///
+  /// In en, this message translates to:
+  /// **'WhatsApp'**
+  String get contactChannelWhatsapp;
+
   /// No description provided for @phoneAdd.
   ///
   /// In en, this message translates to:
@@ -1102,6 +1126,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Appointment source'**
   String get appointmentSource;
+
+  /// No description provided for @appointmentCustomerPriority.
+  ///
+  /// In en, this message translates to:
+  /// **'A customer appointment is already set and cannot be replaced by a supervisor appointment.'**
+  String get appointmentCustomerPriority;
 }
 
 class _AppLocalizationsDelegate

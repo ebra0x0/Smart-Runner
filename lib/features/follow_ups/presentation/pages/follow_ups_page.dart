@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
@@ -7,6 +9,25 @@ import 'package:smart_runner/features/follow_ups/domain/entities/follow_up.dart'
 import 'package:smart_runner/features/follow_ups/domain/repositories/follow_ups_repository.dart';
 import 'package:smart_runner/features/follow_ups/presentation/cubit/follow_ups_cubit.dart';
 import 'package:smart_runner/features/follow_ups/presentation/cubit/follow_ups_state.dart';
+
+enum FollowUpTimeCategory { overdue, today, upcoming }
+
+FollowUpTimeCategory classifyFollowUpTime(
+  DateTime dueAt,
+  DateTime current, {
+  bool isCompleted = false,
+}) {
+  if (isCompleted) return FollowUpTimeCategory.upcoming;
+  final dueDay = DateTime(dueAt.year, dueAt.month, dueAt.day);
+  final currentDay = DateTime(current.year, current.month, current.day);
+  if (dueDay.isBefore(currentDay)) return FollowUpTimeCategory.overdue;
+  if (dueDay.isAtSameMomentAs(currentDay)) {
+    return dueAt.isBefore(current)
+        ? FollowUpTimeCategory.overdue
+        : FollowUpTimeCategory.today;
+  }
+  return FollowUpTimeCategory.upcoming;
+}
 
 class FollowUpsPage extends StatelessWidget {
   const FollowUpsPage({required this.onOpenCard, super.key});
@@ -54,22 +75,23 @@ class _FollowUpsView extends StatelessWidget {
               final pending = state.pending;
               final overdue = pending
                   .where(
-                    (r) => r.dueAt.isBefore(
-                      DateTime(now.year, now.month, now.day),
-                    ),
+                    (r) =>
+                        classifyFollowUpTime(r.dueAt, now) ==
+                        FollowUpTimeCategory.overdue,
                   )
                   .toList();
-              final today = pending.where((r) {
-                final d = r.dueAt;
-                return d.year == now.year &&
-                    d.month == now.month &&
-                    d.day == now.day;
-              }).toList();
+              final today = pending
+                  .where(
+                    (r) =>
+                        classifyFollowUpTime(r.dueAt, now) ==
+                        FollowUpTimeCategory.today,
+                  )
+                  .toList();
               final upcoming = pending
                   .where(
-                    (r) => r.dueAt.isAfter(
-                      DateTime(now.year, now.month, now.day, 23, 59, 59),
-                    ),
+                    (r) =>
+                        classifyFollowUpTime(r.dueAt, now) ==
+                        FollowUpTimeCategory.upcoming,
                   )
                   .toList();
               if (pending.isEmpty && state.completed.isEmpty) {
@@ -118,10 +140,14 @@ class _FollowUpsView extends StatelessWidget {
 
   Future<void> _showForm(BuildContext context) async {
     final repo = context.read<FollowUpsRepository>();
+    final cubit = context.read<FollowUpsCubit>();
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      builder: (_) => _FollowUpForm(repository: repo),
+      builder: (_) => BlocProvider.value(
+        value: cubit,
+        child: _FollowUpForm(repository: repo),
+      ),
     );
   }
 }
@@ -190,12 +216,16 @@ class _Section extends StatelessWidget {
   }
 
   Future<void> _edit(BuildContext context, FollowUpReminder item) async {
+    final cubit = context.read<FollowUpsCubit>();
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      builder: (_) => _FollowUpForm(
-        repository: context.read<FollowUpsRepository>(),
-        item: item,
+      builder: (_) => BlocProvider.value(
+        value: cubit,
+        child: _FollowUpForm(
+          repository: context.read<FollowUpsRepository>(),
+          item: item,
+        ),
       ),
     );
   }
@@ -253,6 +283,8 @@ class _FollowUpFormState extends State<_FollowUpForm> {
   TimeOfDay? _time;
   List<Map<String, Object?>> _cards = [];
   bool _saving = false;
+  Timer? _searchTimer;
+  int _searchGeneration = 0;
 
   @override
   void initState() {
@@ -269,6 +301,7 @@ class _FollowUpFormState extends State<_FollowUpForm> {
 
   @override
   void dispose() {
+    _searchTimer?.cancel();
     _search.dispose();
     _title.dispose();
     _note.dispose();
@@ -276,12 +309,19 @@ class _FollowUpFormState extends State<_FollowUpForm> {
   }
 
   Future<void> _searchCards(String text) async {
+    _cardId = null;
+    _searchTimer?.cancel();
+    final generation = ++_searchGeneration;
+    if (mounted) setState(() => _cards = []);
     if (text.trim().isEmpty) {
-      setState(() => _cards = []);
+      if (mounted) setState(() => _cards = []);
       return;
     }
-    final cards = await widget.repository.searchCards(text);
-    if (mounted) setState(() => _cards = cards);
+    _searchTimer = Timer(const Duration(milliseconds: 300), () async {
+      final cards = await widget.repository.searchCards(text);
+      if (!mounted || generation != _searchGeneration) return;
+      setState(() => _cards = cards);
+    });
   }
 
   @override

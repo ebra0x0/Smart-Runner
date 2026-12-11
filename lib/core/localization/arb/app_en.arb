@@ -171,11 +171,16 @@
   "contactLocationChanged": "Location changed",
   "contactAlternateNumber": "Alternate number",
   "contactNewAppointment": "New appointment requested",
+  "contactChannel": "Communication channel",
+  "contactChannelUnknown": "Unknown",
+  "contactChannelPhoneCall": "Phone call",
+  "contactChannelWhatsapp": "WhatsApp",
   "phoneAdd": "Add phone",
   "phoneOptional": "Phone number (optional)",
   "addressAdd": "Add local address",
   "addressOptional": "New local address (optional)",
   "appointmentCreate": "Create appointment",
   "appointmentReschedule": "Reschedule appointment",
-  "appointmentSource": "Appointment source"
+  "appointmentSource": "Appointment source",
+  "appointmentCustomerPriority": "A customer appointment is already set and cannot be replaced by a supervisor appointment."
 }

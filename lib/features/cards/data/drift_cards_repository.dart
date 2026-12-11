@@ -168,6 +168,7 @@ class DriftCardsRepository implements CardsRepository {
     final appointment =
         await (_db.select(_db.appointments)
               ..where((a) => a.cardId.equals(cardId))
+              ..where((a) => a.isActive.equals(true))
               ..orderBy([
                 (a) => OrderingTerm.desc(a.updatedAt),
                 (a) => OrderingTerm.desc(a.id),
@@ -228,6 +229,8 @@ class DriftCardsRepository implements CardsRepository {
               source: appointment.source,
               isMandatory: appointment.isMandatory,
               addressLabel: appointment.addressLabel,
+              note: appointment.note,
+              createdVia: appointment.createdVia,
             ),
       contactAttemptCount: contactRow.read(contactCount) ?? 0,
       deliveryAttemptCount: deliveryRow.read(deliveryCount) ?? 0,

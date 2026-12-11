@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_runner/core/database/app_database.dart';
 import 'package:smart_runner/core/database/enums/database_enums.dart';
 import 'package:smart_runner/features/follow_ups/data/drift_follow_ups_repository.dart';
+import 'package:smart_runner/features/follow_ups/domain/repositories/follow_ups_repository.dart';
 
 void main() {
   late AppDatabase db;
@@ -65,11 +66,13 @@ void main() {
         cardId: cardId,
         attemptedAt: DateTime(2026, 12, 11, 10),
         outcome: ContactOutcome.noAnswer,
+        channel: ContactChannel.phoneCall,
       );
       await repository.addContactAttempt(
         cardId: cardId,
         attemptedAt: DateTime(2026, 12, 11, 11),
         outcome: ContactOutcome.locationChanged,
+        channel: ContactChannel.whatsapp,
         learnedPhone: '01012345678',
         learnedAddress: 'Local corrected address',
       );
@@ -112,6 +115,76 @@ void main() {
     expect(appointments.single.appointmentDate.day, 16);
   });
 
+  test(
+    'customer appointment is protected from supervisor replacement',
+    () async {
+      final cardId = await insertCard();
+      await repository.saveAppointment(
+        cardId: cardId,
+        appointmentDate: DateTime(2026, 12, 15),
+        source: AppointmentSource.customer,
+        createdVia: AppointmentCreatedVia.manual,
+        isMandatory: true,
+      );
+
+      final result = await repository.saveAppointment(
+        cardId: cardId,
+        appointmentDate: DateTime(2026, 12, 16),
+        source: AppointmentSource.supervisor,
+        createdVia: AppointmentCreatedVia.manual,
+        isMandatory: false,
+      );
+
+      expect(result, AppointmentSaveResult.customerAppointmentPriority);
+      final appointment = await db.select(db.appointments).getSingle();
+      expect(appointment.source, AppointmentSource.customer);
+      expect(appointment.appointmentDate.day, 15);
+    },
+  );
+
+  test('supervisor appointment is replaced by customer appointment', () async {
+    final cardId = await insertCard();
+    await repository.saveAppointment(
+      cardId: cardId,
+      appointmentDate: DateTime(2026, 12, 15),
+      source: AppointmentSource.supervisor,
+      createdVia: AppointmentCreatedVia.manual,
+      isMandatory: true,
+    );
+
+    await repository.saveAppointment(
+      cardId: cardId,
+      appointmentDate: DateTime(2026, 12, 16),
+      source: AppointmentSource.customer,
+      createdVia: AppointmentCreatedVia.manual,
+      isMandatory: false,
+    );
+
+    final appointment = await db.select(db.appointments).getSingle();
+    expect(appointment.source, AppointmentSource.customer);
+    expect(appointment.appointmentDate.day, 16);
+  });
+
+  test('contact channel is persisted and unknown is the default', () async {
+    final cardId = await insertCard();
+    await repository.addContactAttempt(
+      cardId: cardId,
+      attemptedAt: DateTime(2026, 12, 11, 12),
+      outcome: ContactOutcome.noAnswer,
+      channel: ContactChannel.unknown,
+    );
+    await repository.addContactAttempt(
+      cardId: cardId,
+      attemptedAt: DateTime(2026, 12, 11, 13),
+      outcome: ContactOutcome.locationChanged,
+      channel: ContactChannel.whatsapp,
+    );
+
+    final attempts = await repository.watchContactAttempts(cardId).first;
+    expect(attempts.first.channel, ContactChannel.whatsapp);
+    expect(attempts.last.channel, ContactChannel.unknown);
+  });
+
   test('card missing reconciliation does not delete reminders', () async {
     final cardId = await insertCard();
     await repository.createFollowUp(
@@ -127,4 +200,47 @@ void main() {
       'Keep after import',
     );
   });
+
+  test(
+    'fresh database enforces one active appointment and preserves legacy rows',
+    () async {
+      final cardId = await insertCard();
+      await db
+          .into(db.appointments)
+          .insert(
+            AppointmentsCompanion.insert(
+              cardId: cardId,
+              source: AppointmentSource.supervisor,
+              createdVia: AppointmentCreatedVia.manual,
+              appointmentDate: DateTime(2026, 12, 14),
+              isActive: const Value(false),
+            ),
+          );
+      await db
+          .into(db.appointments)
+          .insert(
+            AppointmentsCompanion.insert(
+              cardId: cardId,
+              source: AppointmentSource.customer,
+              createdVia: AppointmentCreatedVia.manual,
+              appointmentDate: DateTime(2026, 12, 15),
+            ),
+          );
+
+      expect((await db.select(db.appointments).get()), hasLength(2));
+      await expectLater(
+        db
+            .into(db.appointments)
+            .insert(
+              AppointmentsCompanion.insert(
+                cardId: cardId,
+                source: AppointmentSource.supervisor,
+                createdVia: AppointmentCreatedVia.manual,
+                appointmentDate: DateTime(2026, 12, 16),
+              ),
+            ),
+        throwsA(anything),
+      );
+    },
+  );
 }

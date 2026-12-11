@@ -506,6 +506,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get contactNewAppointment => 'New appointment requested';
 
   @override
+  String get contactChannel => 'Communication channel';
+
+  @override
+  String get contactChannelUnknown => 'Unknown';
+
+  @override
+  String get contactChannelPhoneCall => 'Phone call';
+
+  @override
+  String get contactChannelWhatsapp => 'WhatsApp';
+
+  @override
   String get phoneAdd => 'Add phone';
 
   @override
@@ -525,4 +537,8 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get appointmentSource => 'Appointment source';
+
+  @override
+  String get appointmentCustomerPriority =>
+      'A customer appointment is already set and cannot be replaced by a supervisor appointment.';
 }

@@ -168,11 +168,16 @@
   "contactLocationChanged": "تم تغيير الموقع",
   "contactAlternateNumber": "رقم بديل",
   "contactNewAppointment": "تم طلب موعد جديد",
+  "contactChannel": "قناة التواصل",
+  "contactChannelUnknown": "غير معروف",
+  "contactChannelPhoneCall": "مكالمة تليفون",
+  "contactChannelWhatsapp": "واتساب",
   "phoneAdd": "إضافة تليفون",
   "phoneOptional": "رقم التليفون (اختياري)",
   "addressAdd": "إضافة عنوان محلي",
   "addressOptional": "عنوان محلي جديد (اختياري)",
   "appointmentCreate": "إنشاء موعد",
   "appointmentReschedule": "إعادة جدولة الموعد",
-  "appointmentSource": "مصدر الموعد"
+  "appointmentSource": "مصدر الموعد",
+  "appointmentCustomerPriority": "يوجد موعد للعميل بالفعل ولا يمكن استبداله بموعد مشرف."
 }

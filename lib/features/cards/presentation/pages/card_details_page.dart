@@ -202,7 +202,7 @@ class _DetailsBody extends StatelessWidget {
                   child: Text(l10n.addressAdd),
                 ),
                 OutlinedButton(
-                  onPressed: () => _showAppointment(context),
+                  onPressed: () => _showAppointment(context, d.appointment),
                   child: Text(
                     d.appointment == null
                         ? l10n.appointmentCreate
@@ -269,6 +269,7 @@ class _DetailsBody extends StatelessWidget {
                       _InfoRow(
                         l10n.contactOutcomeLabel(item.outcome),
                         '${formatDate(item.attemptedAt)}'
+                        ' · ${l10n.contactChannelLabel(item.channel)}'
                         '${item.note == null ? '' : '\n${item.note}'}'
                         '${item.learnedPhone == null ? '' : '\n${l10n.labelPhone}: ${item.learnedPhone}'}'
                         '${item.learnedAddress == null ? '' : '\n${l10n.labelCompanyAddress}: ${item.learnedAddress}'}',
@@ -330,6 +331,7 @@ class _DetailsBody extends StatelessWidget {
     final cubit = context.read<CardDetailsCubit>();
     final messenger = ScaffoldMessenger.of(context);
     ContactOutcome outcome = ContactOutcome.noAnswer;
+    ContactChannel channel = ContactChannel.phoneCall;
     final note = TextEditingController();
     final phone = TextEditingController();
     final address = TextEditingController();
@@ -364,6 +366,25 @@ class _DetailsBody extends StatelessWidget {
                       .toList(),
                   onChanged: (value) {
                     if (value != null) setSheetState(() => outcome = value);
+                  },
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                DropdownButtonFormField<ContactChannel>(
+                  initialValue: channel,
+                  decoration: InputDecoration(
+                    labelText: l10n.contactChannel,
+                    border: const OutlineInputBorder(),
+                  ),
+                  items: [ContactChannel.phoneCall, ContactChannel.whatsapp]
+                      .map(
+                        (value) => DropdownMenuItem(
+                          value: value,
+                          child: Text(l10n.contactChannelLabel(value)),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (value) {
+                    if (value != null) setSheetState(() => channel = value);
                   },
                 ),
                 const SizedBox(height: AppSpacing.sm),
@@ -406,6 +427,7 @@ class _DetailsBody extends StatelessWidget {
     if (confirmed == true) {
       final ok = await cubit.addContactAttempt(
         outcome: outcome,
+        channel: channel,
         note: note.text,
         learnedPhone: phone.text,
         learnedAddress: address.text,
@@ -494,14 +516,17 @@ class _DetailsBody extends StatelessWidget {
     controller.dispose();
   }
 
-  Future<void> _showAppointment(BuildContext context) async {
+  Future<void> _showAppointment(
+    BuildContext context,
+    AppointmentInfo? existing,
+  ) async {
     final l10n = context.l10n;
     final cubit = context.read<CardDetailsCubit>();
-    DateTime date = DateTime.now();
-    AppointmentSource source = AppointmentSource.customer;
-    bool mandatory = true;
-    final address = TextEditingController();
-    final note = TextEditingController();
+    DateTime date = existing?.date ?? DateTime.now();
+    AppointmentSource source = existing?.source ?? AppointmentSource.customer;
+    bool mandatory = existing?.isMandatory ?? true;
+    final address = TextEditingController(text: existing?.addressLabel ?? '');
+    final note = TextEditingController(text: existing?.note ?? '');
     final confirmed = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
@@ -577,13 +602,25 @@ class _DetailsBody extends StatelessWidget {
         note.dispose();
         return;
       }
-      await cubit.saveAppointment(
+      final result = await cubit.saveAppointment(
         date: date,
         source: source,
         isMandatory: mandatory,
         addressLabel: address.text,
         note: note.text,
       );
+      if (context.mounted) {
+        final message = switch (result) {
+          AppointmentSaveResult.saved => l10n.notesSave,
+          AppointmentSaveResult.customerAppointmentPriority =>
+            l10n.appointmentCustomerPriority,
+          AppointmentSaveResult.failure => l10n.errorUnexpected,
+          AppointmentSaveResult.repositoryUnavailable => l10n.errorUnexpected,
+        };
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(message)));
+      }
     }
     address.dispose();
     note.dispose();

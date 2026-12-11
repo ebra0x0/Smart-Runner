@@ -45,6 +45,12 @@ extension CardLabels on AppLocalizations {
     ContactOutcome.alternateNumber => contactAlternateNumber,
     ContactOutcome.newAppointmentRequested => contactNewAppointment,
   };
+
+  String contactChannelLabel(ContactChannel channel) => switch (channel) {
+    ContactChannel.unknown => contactChannelUnknown,
+    ContactChannel.phoneCall => contactChannelPhoneCall,
+    ContactChannel.whatsapp => contactChannelWhatsapp,
+  };
 }
 
 String formatDate(DateTime date) {

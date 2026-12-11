@@ -123,6 +123,7 @@ class FakeFollowUpsRepository implements FollowUpsRepository {
     required int cardId,
     required DateTime attemptedAt,
     required ContactOutcome outcome,
+    required ContactChannel channel,
     String? note,
     String? learnedPhone,
     String? learnedAddress,
@@ -132,7 +133,7 @@ class FakeFollowUpsRepository implements FollowUpsRepository {
   @override
   Future<void> addAddress(int cardId, String address, {String? note}) async {}
   @override
-  Future<void> saveAppointment({
+  Future<AppointmentSaveResult> saveAppointment({
     required int cardId,
     required DateTime appointmentDate,
     required AppointmentSource source,
@@ -140,7 +141,7 @@ class FakeFollowUpsRepository implements FollowUpsRepository {
     required bool isMandatory,
     String? addressLabel,
     String? note,
-  }) async {}
+  }) async => AppointmentSaveResult.saved;
   @override
   Future<void> deleteAppointment(int cardId) async {}
 }

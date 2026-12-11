@@ -35,6 +35,7 @@ class ContactAttemptInfo {
     required this.id,
     required this.attemptedAt,
     required this.outcome,
+    required this.channel,
     this.note,
     this.learnedPhone,
     this.learnedAddress,
@@ -43,6 +44,7 @@ class ContactAttemptInfo {
   final int id;
   final DateTime attemptedAt;
   final ContactOutcome outcome;
+  final ContactChannel channel;
   final String? note;
   final String? learnedPhone;
   final String? learnedAddress;

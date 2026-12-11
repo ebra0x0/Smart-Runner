@@ -11,6 +11,9 @@ company statuses or create WhatsApp, dialing or notification integrations.
 - `FollowUps` stores reminder card references, title, due date/time, note,
   completion state and timestamps.
 - `ContactAttempts` stores append-only historical contact outcomes.
+- Each contact attempt stores an explicit `channel`; migrated records default
+  to `unknown` and newly created attempts require a phone-call or WhatsApp
+  selection in the UI.
 - `CardPhones` stores locally added phone numbers.
 - `LocalAddresses` stores corrected addresses; the company address remains
   immutable.
@@ -18,9 +21,12 @@ company statuses or create WhatsApp, dialing or notification integrations.
   `createdVia` are preserved and the address is separate from the company
   address.
 
-The database migration is non-destructive. It adds the follow-up table and
-indexes; appointment uniqueness is enforced at the database when existing
-duplicates do not prevent index creation.
+Schema version 3 adds the contact channel column and an active marker for
+appointments. The migration is non-destructive. Legacy duplicate appointments
+are retained; one deterministic row is marked active (customer source first,
+otherwise latest update), while inactive duplicates remain preserved.
+Repository writes use the active row, and a partial unique index permits only
+one active appointment per card.
 
 ## Workflows
 
@@ -32,7 +38,11 @@ Card Details exposes local follow-ups, contact history, phone/address actions
 and appointment create/reschedule. Accepted learned details are inserted into
 the existing local tables in the same transaction as the contact attempt.
 
-The customer appointment takes precedence when it differs from a supervisor
-appointment because the save workflow updates one existing row while preserving
-the selected source. Supervisor cancellation and appointment change history
-remain out of scope.
+Customer appointments take precedence over supervisor appointments at the
+repository boundary. A supervisor write cannot replace an active customer
+appointment; the result is reported to the UI. Supervisor appointments can be
+created or replaced, and customer appointments can be rescheduled. Appointment
+cancellation and change history remain out of scope.
+
+Reminder classification uses device-local date/time: yesterday or any earlier
+day is overdue, a due time later today is today, and a future day is upcoming.

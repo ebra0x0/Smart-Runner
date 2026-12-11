@@ -109,7 +109,12 @@ The existing `Appointments`, `ContactAttempts`, `CardPhones`, and
   flag, date and separate address text.
 
 The migration creates follow-up indexes for card/due-date and
-completion/due-date queries. It also creates a unique appointment index on
-`appointments(cardId)` when existing data has no duplicates. Existing duplicate
-appointment data is not silently deleted and the repository continues to use
-one logical appointment while preserving those rows.
+completion/due-date queries.
+
+Schema version 3 adds `ContactAttempts.channel` with a migration default of
+`unknown`, preserving historical records without guessing their channel. It
+also adds `Appointments.isActive`. Legacy duplicate appointments are preserved;
+migration marks exactly one active row per card: a customer source is preferred,
+otherwise the latest updated row and highest ID are used deterministically.
+A partial unique index on `appointments(cardId) WHERE isActive=1` prevents
+additional active rows. Repository reads use the active marker.

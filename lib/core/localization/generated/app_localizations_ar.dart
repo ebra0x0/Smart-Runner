@@ -502,6 +502,18 @@ class AppLocalizationsAr extends AppLocalizations {
   String get contactNewAppointment => 'تم طلب موعد جديد';
 
   @override
+  String get contactChannel => 'قناة التواصل';
+
+  @override
+  String get contactChannelUnknown => 'غير معروف';
+
+  @override
+  String get contactChannelPhoneCall => 'مكالمة تليفون';
+
+  @override
+  String get contactChannelWhatsapp => 'واتساب';
+
+  @override
   String get phoneAdd => 'إضافة تليفون';
 
   @override
@@ -521,4 +533,8 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get appointmentSource => 'مصدر الموعد';
+
+  @override
+  String get appointmentCustomerPriority =>
+      'يوجد موعد للعميل بالفعل ولا يمكن استبداله بموعد مشرف.';
 }

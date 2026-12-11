@@ -31,21 +31,32 @@ class AppDatabase extends _$AppDatabase {
     : super(executor ?? openDatabaseConnection());
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (m) async {
       await m.createAll();
       await _createFollowUpIndexes();
-      await _createAppointmentUniqueIndexIfSafe();
+      await _createAppointmentUniqueIndex();
     },
     onUpgrade: (m, from, to) async {
       if (from < 2) {
         await m.createTable(followUps);
         await _createFollowUpIndexes();
-        await _createAppointmentUniqueIndexIfSafe();
       }
+      if (from < 3) {
+        await customStatement(
+          'ALTER TABLE contact_attempts ADD COLUMN channel TEXT '
+          "NOT NULL DEFAULT 'unknown'",
+        );
+        await customStatement(
+          'ALTER TABLE appointments ADD COLUMN is_active INTEGER '
+          'NOT NULL DEFAULT 1',
+        );
+        await _archiveLegacyAppointmentDuplicates();
+      }
+      await _createAppointmentUniqueIndex();
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
@@ -63,16 +74,25 @@ class AppDatabase extends _$AppDatabase {
     );
   }
 
-  Future<void> _createAppointmentUniqueIndexIfSafe() async {
-    final duplicates = await customSelect(
-      'SELECT card_id FROM appointments '
-      'GROUP BY card_id HAVING COUNT(*) > 1 LIMIT 1',
-    ).get();
-    if (duplicates.isEmpty) {
-      await customStatement(
-        'CREATE UNIQUE INDEX IF NOT EXISTS ux_appointments_card '
-        'ON appointments(card_id)',
-      );
-    }
+  Future<void> _archiveLegacyAppointmentDuplicates() async {
+    await customStatement(
+      'WITH ranked AS ('
+      'SELECT id, ROW_NUMBER() OVER ('
+      'PARTITION BY card_id ORDER BY '
+      "CASE WHEN source = 'customer' THEN 0 ELSE 1 END, "
+      'updated_at DESC, id DESC'
+      ') AS rn FROM appointments'
+      ') '
+      'UPDATE appointments '
+      'SET is_active = CASE WHEN id IN '
+      '(SELECT id FROM ranked WHERE rn = 1) THEN 1 ELSE 0 END',
+    );
+  }
+
+  Future<void> _createAppointmentUniqueIndex() async {
+    await customStatement(
+      'CREATE UNIQUE INDEX IF NOT EXISTS ux_active_appointments_card '
+      'ON appointments(card_id) WHERE is_active = 1',
+    );
   }
 }

@@ -77,6 +77,7 @@ class DriftFollowUpsRepository implements FollowUpsRepository {
             id: row.id,
             attemptedAt: row.attemptedAt,
             outcome: row.outcome,
+            channel: row.channel,
             note: row.note,
             learnedPhone: row.learnedPhone,
             learnedAddress: row.learnedAddress,
@@ -89,6 +90,11 @@ class DriftFollowUpsRepository implements FollowUpsRepository {
   Stream<AppointmentInfo?> watchAppointment(int cardId) {
     final query = _db.select(_db.appointments)
       ..where((a) => a.cardId.equals(cardId))
+      ..where((a) => a.isActive.equals(true))
+      ..orderBy([
+        (a) => OrderingTerm.desc(a.updatedAt),
+        (a) => OrderingTerm.desc(a.id),
+      ])
       ..limit(1);
     return query.watchSingleOrNull().map(
       (row) => row == null
@@ -140,6 +146,7 @@ class DriftFollowUpsRepository implements FollowUpsRepository {
     String? note,
   }) async {
     _validateFollowUp(cardId, title, dueAt);
+    await _validateCard(cardId);
     return _db
         .into(_db.followUps)
         .insert(
@@ -156,6 +163,15 @@ class DriftFollowUpsRepository implements FollowUpsRepository {
     if (title.trim().isEmpty) {
       throw ArgumentError('Follow-up title is required');
     }
+    if (cardId <= 0) throw ArgumentError('Valid card reference is required');
+  }
+
+  Future<void> _validateCard(int cardId) async {
+    if (cardId <= 0) throw ArgumentError('Valid card reference is required');
+    final exists = await (_db.select(
+      _db.cards,
+    )..where((c) => c.id.equals(cardId))).getSingleOrNull();
+    if (exists == null) throw ArgumentError('Card does not exist');
   }
 
   @override
@@ -168,31 +184,38 @@ class DriftFollowUpsRepository implements FollowUpsRepository {
     if (title.trim().isEmpty) {
       throw ArgumentError('Follow-up title is required');
     }
-    await (_db.update(_db.followUps)..where((f) => f.id.equals(id))).write(
-      FollowUpsCompanion(
-        title: Value(title.trim()),
-        dueAt: Value(dueAt),
-        note: Value(note?.trim().isEmpty == true ? null : note?.trim()),
-        updatedAt: Value(DateTime.now()),
-      ),
-    );
+    final count =
+        await (_db.update(_db.followUps)..where((f) => f.id.equals(id))).write(
+          FollowUpsCompanion(
+            title: Value(title.trim()),
+            dueAt: Value(dueAt),
+            note: Value(note?.trim().isEmpty == true ? null : note?.trim()),
+            updatedAt: Value(DateTime.now()),
+          ),
+        );
+    if (count == 0) throw StateError('Follow-up does not exist');
   }
 
   @override
   Future<void> completeFollowUp(int id) async {
     final now = DateTime.now();
-    await (_db.update(_db.followUps)..where((f) => f.id.equals(id))).write(
-      FollowUpsCompanion(
-        isCompleted: const Value(true),
-        completedAt: Value(now),
-        updatedAt: Value(now),
-      ),
-    );
+    final count =
+        await (_db.update(_db.followUps)..where((f) => f.id.equals(id))).write(
+          FollowUpsCompanion(
+            isCompleted: const Value(true),
+            completedAt: Value(now),
+            updatedAt: Value(now),
+          ),
+        );
+    if (count == 0) throw StateError('Follow-up does not exist');
   }
 
   @override
   Future<void> deleteFollowUp(int id) async {
-    await (_db.delete(_db.followUps)..where((f) => f.id.equals(id))).go();
+    final count = await (_db.delete(
+      _db.followUps,
+    )..where((f) => f.id.equals(id))).go();
+    if (count == 0) throw StateError('Follow-up does not exist');
   }
 
   @override
@@ -200,10 +223,12 @@ class DriftFollowUpsRepository implements FollowUpsRepository {
     required int cardId,
     required DateTime attemptedAt,
     required ContactOutcome outcome,
+    required ContactChannel channel,
     String? note,
     String? learnedPhone,
     String? learnedAddress,
   }) async {
+    await _validateCard(cardId);
     return _db.transaction(() async {
       final id = await _db
           .into(_db.contactAttempts)
@@ -212,6 +237,7 @@ class DriftFollowUpsRepository implements FollowUpsRepository {
               cardId: cardId,
               attemptedAt: attemptedAt,
               outcome: outcome,
+              channel: Value(channel),
               note: Value(note?.trim().isEmpty == true ? null : note?.trim()),
               learnedPhone: Value(
                 learnedPhone?.trim().isEmpty == true
@@ -239,6 +265,7 @@ class DriftFollowUpsRepository implements FollowUpsRepository {
   Future<void> addPhone(int cardId, String phone, {String? note}) async {
     final value = phone.trim();
     if (value.isEmpty) throw ArgumentError('Phone is required');
+    await _validateCard(cardId);
     await _db
         .into(_db.cardPhones)
         .insert(
@@ -255,6 +282,7 @@ class DriftFollowUpsRepository implements FollowUpsRepository {
   Future<void> addAddress(int cardId, String address, {String? note}) async {
     final value = address.trim();
     if (value.isEmpty) throw ArgumentError('Address is required');
+    await _validateCard(cardId);
     await _db
         .into(_db.localAddresses)
         .insert(
@@ -268,7 +296,7 @@ class DriftFollowUpsRepository implements FollowUpsRepository {
   }
 
   @override
-  Future<void> saveAppointment({
+  Future<AppointmentSaveResult> saveAppointment({
     required int cardId,
     required DateTime appointmentDate,
     required AppointmentSource source,
@@ -277,10 +305,16 @@ class DriftFollowUpsRepository implements FollowUpsRepository {
     String? addressLabel,
     String? note,
   }) async {
-    await _db.transaction(() async {
+    await _validateCard(cardId);
+    return _db.transaction(() async {
       final existing =
           await (_db.select(_db.appointments)
                 ..where((a) => a.cardId.equals(cardId))
+                ..where((a) => a.isActive.equals(true))
+                ..orderBy([
+                  (a) => OrderingTerm.desc(a.updatedAt),
+                  (a) => OrderingTerm.desc(a.id),
+                ])
                 ..limit(1))
               .getSingleOrNull();
       if (existing == null) {
@@ -302,6 +336,10 @@ class DriftFollowUpsRepository implements FollowUpsRepository {
               ),
             );
       } else {
+        if (existing.source == AppointmentSource.customer &&
+            source == AppointmentSource.supervisor) {
+          return AppointmentSaveResult.customerAppointmentPriority;
+        }
         await (_db.update(
           _db.appointments,
         )..where((a) => a.id.equals(existing.id))).write(
@@ -320,6 +358,7 @@ class DriftFollowUpsRepository implements FollowUpsRepository {
           ),
         );
       }
+      return AppointmentSaveResult.saved;
     });
   }
 

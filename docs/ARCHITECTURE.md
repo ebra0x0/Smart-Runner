@@ -148,6 +148,12 @@ The feature reuses Cards search and details infrastructure. Contact and
 appointment operations are local-only and never write company-owned card fields
 or custody/status columns.
 
+The Follow-ups repository provides the narrow integration boundary used by
+Card Details and Follow-ups presentation. It owns local communication writes,
+appointment priority, and SQL-backed card search. Appointment display has
+separate read models in Cards and Follow-ups, but both are mapped from the same
+Appointments table to avoid writing duplicate persistence representations.
+
 ## 13. How to add a feature
 
 1. Create `features/<name>/{domain,data,presentation}` as needed (domain first).
