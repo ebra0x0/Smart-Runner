@@ -23,17 +23,113 @@ const expectedImportColumns = <String>{
 };
 
 String normalizeZip5(String raw) => raw.trim().toUpperCase();
+String normalizeRunnerCode(String raw) => raw.trim();
+
+enum HeaderMappingKind { exact, alias, unknown }
+
+enum HeaderMappingConfidence { high, manual, unknown }
+
+class HeaderMapping {
+  const HeaderMapping({
+    required this.originalHeader,
+    required this.location,
+    required this.canonicalField,
+    required this.kind,
+    required this.confidence,
+  });
+
+  final String originalHeader;
+  final int location;
+  final String? canonicalField;
+  final HeaderMappingKind kind;
+  final HeaderMappingConfidence confidence;
+}
+
+class AmbiguousHeaderMapping {
+  const AmbiguousHeaderMapping({
+    required this.canonicalField,
+    required this.columns,
+  });
+
+  final String canonicalField;
+  final List<HeaderMapping> columns;
+}
+
+const Map<String, String> approvedEnglishAliases = {
+  'RUNNER': 'RUNNER',
+  'Runner': 'RUNNER',
+  'Runner Code': 'RUNNER',
+  'Distributor': 'RUNNER',
+  'Sor Date': 'SorDate',
+  'First Day': 'FirstDay',
+  'Final Gov': 'FinalGov',
+  'CC Result': 'CcResult',
+  'CC App': 'CcApp',
+  'Issue Type': 'IssueType',
+};
+
+const Map<String, String> approvedArabicAliases = {
+  'كود الموزع': 'RUNNER',
+  'الموزع': 'RUNNER',
+  'رقم البطاقة': 'ZIP5',
+  'اسم العميل': 'NAME',
+  'عنوان العميل': 'ADDRESS',
+};
+
+String normalizeHeader(String header) {
+  var normalized = header.trim().toLowerCase();
+  normalized = normalized.replaceAll(RegExp(r'\s+'), ' ');
+  normalized = normalized
+      .replaceAll(RegExp(r'[_-]+'), ' ')
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim();
+  return normalized;
+}
 
 class ImportParseResult {
   const ImportParseResult({
     required this.rows,
     required this.sheetName,
     required this.columnMapping,
+    this.availableSheets = const [],
+    this.headerRowNumber,
+    this.headerMappings = const [],
+    this.ambiguousMappings = const [],
   });
 
   final List<SourceCardRow> rows;
   final String? sheetName;
   final Map<String, String> columnMapping;
+  final List<String> availableSheets;
+  final int? headerRowNumber;
+  final List<HeaderMapping> headerMappings;
+  final List<AmbiguousHeaderMapping> ambiguousMappings;
+
+  bool get hasAmbiguousRequiredMappings => ambiguousMappings.any(
+    (mapping) =>
+        mapping.canonicalField == 'ZIP5' || mapping.canonicalField == 'RUNNER',
+  );
+}
+
+class _RawTable {
+  const _RawTable({required this.sheetName, required this.rows});
+
+  final String? sheetName;
+  final List<List<String>> rows;
+}
+
+class ImportSheetInfo {
+  const ImportSheetInfo({required this.name, required this.rowCount});
+
+  final String name;
+  final int rowCount;
+}
+
+class WorkbookParseResult {
+  const WorkbookParseResult({required this.sheets, required this.selected});
+
+  final List<ImportSheetInfo> sheets;
+  final ImportParseResult selected;
 }
 
 class SourceCardRow {
@@ -48,6 +144,19 @@ class SourceCardRow {
 
     if (rawZip == null || rawZip.trim().isEmpty) {
       addIssue(ImportIssueCode.missingZip5, 'Missing ZIP5');
+    } else {
+      final normalized = normalizeZip5(rawZip);
+      if (!RegExp(r'^[A-Z0-9]{5}$').hasMatch(normalized)) {
+        addIssue(
+          ImportIssueCode.invalidZip5,
+          'Invalid ZIP5 identifier: $rawZip',
+        );
+      }
+    }
+
+    final rawRunner = value('RUNNER');
+    if (raw.containsKey('RUNNER') && rawRunner == null) {
+      addIssue(ImportIssueCode.missingRunner, 'Missing runner code');
     }
 
     sorDate = _parseWallClock(value('SorDate'), 'SorDate');
@@ -90,26 +199,52 @@ class SourceCardRow {
   DateTime? _parseDateOnly(String? rawValue, String field) {
     if (rawValue == null || rawValue.trim().isEmpty) return null;
     final clean = rawValue.trim();
-    final parts = clean.split('/');
-    if (parts.length != 3) {
-      addIssue(ImportIssueCode.invalidDate, 'Invalid $field date: $clean');
-      return null;
-    }
-    try {
-      return DateTime.utc(
-        int.parse(parts[2]),
-        int.parse(parts[1]),
-        int.parse(parts[0]),
+    final serial = double.tryParse(clean);
+    if (serial != null && serial >= 1 && serial <= 2958465) {
+      final date = DateTime.utc(1899, 12, 30).add(
+        Duration(
+          days: serial.floor(),
+          microseconds: ((serial - serial.floor()) * 86400000000).round(),
+        ),
       );
-    } catch (_) {
+      return DateTime.utc(date.year, date.month, date.day);
+    }
+    final match = RegExp(
+      r'^(\d{1,2})([\/.-])(\d{1,2})\2(\d{4})$',
+    ).firstMatch(clean);
+    if (match == null) {
       addIssue(ImportIssueCode.invalidDate, 'Invalid $field date: $clean');
       return null;
     }
+    final day = int.parse(match.group(1)!);
+    final month = int.parse(match.group(3)!);
+    final year = int.parse(match.group(4)!);
+    final result = DateTime.utc(year, month, day);
+    if (result.year != year || result.month != month || result.day != day) {
+      addIssue(ImportIssueCode.invalidDate, 'Invalid $field date: $clean');
+      return null;
+    }
+    return result;
   }
 
   DateTime? _parseWallClock(String? rawValue, String field) {
     if (rawValue == null || rawValue.trim().isEmpty) return null;
     final clean = rawValue.trim();
+    final serial = double.tryParse(clean);
+    if (serial != null && serial >= 1 && serial <= 2958465) {
+      final whole = serial.floor();
+      final fraction = serial - whole;
+      final date = DateTime.utc(1899, 12, 30).add(Duration(days: whole));
+      final totalSeconds = (fraction * 86400).round();
+      return DateTime.utc(
+        date.year,
+        date.month,
+        date.day,
+        totalSeconds ~/ 3600,
+        (totalSeconds % 3600) ~/ 60,
+        totalSeconds % 60,
+      );
+    }
     final parts = clean.split(RegExp(r'\s+'));
     final date = _parseDateOnly(parts.first, field);
     if (date == null) return null;
@@ -124,10 +259,25 @@ class SourceCardRow {
       var hour = int.parse(timeParts[0]);
       final minute = int.parse(timeParts[1]);
       final second = timeParts.length == 3 ? int.parse(timeParts[2]) : 0;
+      if (minute < 0 || minute > 59 || second < 0 || second > 59) {
+        addIssue(ImportIssueCode.invalidDate, 'Invalid $field time: $clean');
+        return null;
+      }
       if (parts.length >= 3) {
         final marker = parts[2].toLowerCase();
+        if (marker != 'am' && marker != 'pm') {
+          addIssue(ImportIssueCode.invalidDate, 'Invalid $field time: $clean');
+          return null;
+        }
+        if (hour < 1 || hour > 12) {
+          addIssue(ImportIssueCode.invalidDate, 'Invalid $field time: $clean');
+          return null;
+        }
         if (marker == 'pm' && hour < 12) hour += 12;
         if (marker == 'am' && hour == 12) hour = 0;
+      } else if (hour < 0 || hour > 23) {
+        addIssue(ImportIssueCode.invalidDate, 'Invalid $field time: $clean');
+        return null;
       }
       return DateTime.utc(
         date.year,
@@ -156,25 +306,67 @@ class ExcelImportParser {
   ImportParseResult parse({
     required Uint8List bytes,
     required String fileName,
+    String? sheetName,
+    int? headerRowNumber,
+    Map<int, String?>? manualMappings,
   }) {
     final lowerName = fileName.trim().toLowerCase();
     if (!lowerName.endsWith('.xlsx')) {
       throw UnsupportedFileFormatException(fileName);
     }
 
-    final table = _readWorkbook(bytes);
-    return _parseTable(rows: table.rows, sheetName: table.sheetName);
-  }
-
-  _RawTable _readWorkbook(Uint8List bytes) {
     final workbook = xlsx.Excel.decodeBytes(bytes);
     if (workbook.tables.isEmpty) {
-      return const _RawTable(sheetName: null, rows: []);
+      return ImportParseResult(
+        rows: const [],
+        sheetName: sheetName,
+        columnMapping: const {},
+        availableSheets: const [],
+      );
     }
 
-    final defaultSheet = workbook.getDefaultSheet();
-    final sheetName = defaultSheet ?? workbook.tables.keys.first;
-    final sheet = workbook.tables[sheetName]!;
+    final availableSheets = workbook.tables.keys.toList(growable: false);
+    final selectedSheet =
+        sheetName ?? workbook.getDefaultSheet() ?? availableSheets.first;
+    final table = _readWorkbook(workbook, selectedSheet);
+    return _parseTable(
+      rows: table.rows,
+      sheetName: table.sheetName,
+      availableSheets: availableSheets,
+      headerRowNumber: headerRowNumber,
+      manualMappings: manualMappings,
+    );
+  }
+
+  WorkbookParseResult inspect({
+    required Uint8List bytes,
+    required String fileName,
+  }) {
+    final lowerName = fileName.trim().toLowerCase();
+    if (!lowerName.endsWith('.xlsx')) {
+      throw UnsupportedFileFormatException(fileName);
+    }
+    final workbook = xlsx.Excel.decodeBytes(bytes);
+    final sheets = <ImportSheetInfo>[];
+    for (final entry in workbook.tables.entries) {
+      sheets.add(
+        ImportSheetInfo(name: entry.key, rowCount: entry.value.rows.length),
+      );
+    }
+    final preferred =
+        workbook.getDefaultSheet() ??
+        (workbook.tables.keys.isEmpty ? null : workbook.tables.keys.first);
+    final parsed = preferred == null
+        ? const ImportParseResult(rows: [], sheetName: null, columnMapping: {})
+        : parse(bytes: bytes, fileName: fileName, sheetName: preferred);
+    return WorkbookParseResult(sheets: sheets, selected: parsed);
+  }
+
+  _RawTable _readWorkbook(xlsx.Excel workbook, String sheetName) {
+    final sheet = workbook.tables[sheetName];
+    if (sheet == null) {
+      return _RawTable(sheetName: sheetName, rows: const []);
+    }
     final rows = sheet.rows
         .map((row) => row.map((cell) => _cellToRawText(cell?.value)).toList())
         .toList();
@@ -214,20 +406,34 @@ class ExcelImportParser {
   ImportParseResult _parseTable({
     required List<List<String>> rows,
     required String? sheetName,
+    required List<String> availableSheets,
+    int? headerRowNumber,
+    Map<int, String?>? manualMappings,
   }) {
     if (rows.isEmpty) {
       return ImportParseResult(
         rows: const [],
         sheetName: sheetName,
         columnMapping: const {},
+        availableSheets: availableSheets,
       );
     }
 
-    final header = rows.first.map((value) => value.trim()).toList();
-    final mapping = _buildMapping(header);
+    final selectedHeaderRow = headerRowNumber ?? _detectHeaderRow(rows);
+    final headerIndex = selectedHeaderRow.clamp(0, rows.length - 1);
+    final header = rows[headerIndex].map((value) => value.trim()).toList();
+    final details = _buildMapping(header, manualMappings);
+    final mapping = <String, String>{};
+    for (final detail in details) {
+      if (detail.canonicalField != null &&
+          detail.kind != HeaderMappingKind.unknown) {
+        mapping[detail.originalHeader] = detail.canonicalField!;
+      }
+    }
+    final ambiguities = _findAmbiguities(details);
     final parsed = <SourceCardRow>[];
 
-    for (var index = 1; index < rows.length; index++) {
+    for (var index = headerIndex + 1; index < rows.length; index++) {
       final row = rows[index];
       if (row.every((cell) => cell.trim().isEmpty)) continue;
 
@@ -257,19 +463,124 @@ class ExcelImportParser {
       rows: parsed,
       sheetName: sheetName,
       columnMapping: mapping,
+      availableSheets: availableSheets,
+      headerRowNumber: selectedHeaderRow,
+      headerMappings: details,
+      ambiguousMappings: ambiguities,
     );
   }
 
-  Map<String, String> _buildMapping(List<String> header) {
-    final canonicalByLower = {
-      for (final column in expectedImportColumns) column.toLowerCase(): column,
-    };
+  int _detectHeaderRow(List<List<String>> rows) {
+    var bestIndex = 0;
+    var bestScore = -1;
+    for (
+      var rowIndex = 0;
+      rowIndex < rows.length && rowIndex < 20;
+      rowIndex++
+    ) {
+      final row = rows[rowIndex];
+      var score = 0;
+      for (var columnIndex = 0; columnIndex < row.length; columnIndex++) {
+        final canonical = _canonicalForHeader(row[columnIndex]);
+        if (canonical == null) continue;
+        score += canonical == 'ZIP5' || canonical == 'RUNNER' ? 3 : 1;
+      }
+      if (score > bestScore) {
+        bestScore = score;
+        bestIndex = rowIndex;
+      }
+    }
+    return bestIndex;
+  }
 
-    return {
-      for (final column in header)
-        if (canonicalByLower.containsKey(column.trim().toLowerCase()))
-          column: canonicalByLower[column.trim().toLowerCase()]!,
-    };
+  List<HeaderMapping> _buildMapping(
+    List<String> header,
+    Map<int, String?>? manualMappings,
+  ) {
+    final result = <HeaderMapping>[];
+    for (var index = 0; index < header.length; index++) {
+      final original = header[index];
+      if (manualMappings != null && manualMappings.containsKey(index)) {
+        final canonical = manualMappings[index];
+        result.add(
+          HeaderMapping(
+            originalHeader: original,
+            location: index,
+            canonicalField: canonical,
+            kind: canonical == null
+                ? HeaderMappingKind.unknown
+                : HeaderMappingKind.alias,
+            confidence: HeaderMappingConfidence.manual,
+          ),
+        );
+        continue;
+      }
+
+      final canonical = _canonicalForHeader(original);
+      if (canonical == null) {
+        result.add(
+          HeaderMapping(
+            originalHeader: original,
+            location: index,
+            canonicalField: null,
+            kind: HeaderMappingKind.unknown,
+            confidence: HeaderMappingConfidence.unknown,
+          ),
+        );
+      } else {
+        final normalized = normalizeHeader(original);
+        final isExact = normalizeHeader(canonical) == normalized;
+        result.add(
+          HeaderMapping(
+            originalHeader: original,
+            location: index,
+            canonicalField: canonical,
+            kind: isExact ? HeaderMappingKind.exact : HeaderMappingKind.alias,
+            confidence: HeaderMappingConfidence.high,
+          ),
+        );
+      }
+    }
+    return result;
+  }
+
+  String? _canonicalForHeader(String original) {
+    final normalized = normalizeHeader(original);
+    if (normalized.isEmpty) return null;
+    for (final canonical in expectedImportColumns) {
+      if (normalizeHeader(canonical) == normalized) return canonical;
+    }
+    final alias = approvedEnglishAliases.entries
+        .cast<MapEntry<String, String>?>()
+        .firstWhere(
+          (entry) => normalizeHeader(entry!.key) == normalized,
+          orElse: () => null,
+        );
+    if (alias != null) return alias.value;
+    final arabic = approvedArabicAliases.entries
+        .cast<MapEntry<String, String>?>()
+        .firstWhere(
+          (entry) => entry!.key == original.trim(),
+          orElse: () => null,
+        );
+    return arabic?.value;
+  }
+
+  List<AmbiguousHeaderMapping> _findAmbiguities(List<HeaderMapping> mappings) {
+    final byField = <String, List<HeaderMapping>>{};
+    for (final mapping in mappings) {
+      if (mapping.canonicalField != null) {
+        byField.putIfAbsent(mapping.canonicalField!, () => []).add(mapping);
+      }
+    }
+    return [
+      for (final entry in byField.entries)
+        if (entry.value.length > 1)
+          AmbiguousHeaderMapping(
+            canonicalField: entry.key,
+            columns: entry.value,
+          ),
+    ];
   }
 
   void _markDuplicates(List<SourceCardRow> rows) {
@@ -290,13 +601,6 @@ class ExcelImportParser {
       }
     }
   }
-}
-
-class _RawTable {
-  const _RawTable({required this.sheetName, required this.rows});
-
-  final String? sheetName;
-  final List<List<String>> rows;
 }
 
 class UnsupportedFileFormatException implements Exception {

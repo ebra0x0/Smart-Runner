@@ -167,6 +167,35 @@ void main() {
     expect(repo.savedNotes.single, (id: 1, notes: 'call tomorrow'));
   });
 
+  testWidgets('missing card details let the distributor keep or remove it', (
+    tester,
+  ) async {
+    final repo = twoCards()
+      ..detailsById[2] = buildDetails(
+        id: 2,
+        zip5: 'BB222',
+        custodyStatus: CustodyStatus.notInLatestFile,
+      );
+    await openCards(tester, repo);
+
+    await tester.tap(find.text('Mona Samir'));
+    await tester.pumpAndSettle();
+
+    expect(find.text(en.missingCardDecisionTitle), findsOneWidget);
+    await tester.tap(find.text(en.missingCardKeep));
+    await tester.pumpAndSettle();
+    expect(repo.resolvedMissingCards.single, (id: 2, keepInApp: true));
+
+    await tester.tap(find.text(en.missingCardRemove));
+    await tester.pumpAndSettle();
+    expect(find.text(en.missingCardRemoveDescription), findsOneWidget);
+    await tester.tap(
+      find.widgetWithText(FilledButton, en.missingCardRemove).last,
+    );
+    await tester.pumpAndSettle();
+    expect(repo.resolvedMissingCards.last, (id: 2, keepInApp: false));
+  });
+
   testWidgets('Arabic renders RTL with Arabic labels', (tester) async {
     final preferences = AppPreferencesCubit()..setLanguage(AppLanguage.arabic);
     await openCards(tester, twoCards(), preferences: preferences);

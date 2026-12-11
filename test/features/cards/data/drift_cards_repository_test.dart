@@ -206,6 +206,44 @@ void main() {
       await repository.updateLocalNotes(id, null);
       expect((await db.select(db.cards).getSingle()).localNotes, isNull);
     });
+
+    test(
+      'resolving a missing card keeps or removes it without deleting data',
+      () async {
+        final id = await insertCard(
+          'AA111',
+          name: 'A',
+          address: 'Company 1',
+          status: CustodyStatus.notInLatestFile,
+        );
+        await db
+            .into(db.cardPhones)
+            .insert(
+              CardPhonesCompanion.insert(
+                cardId: id,
+                phone: '0100',
+                source: PhoneSource.manual,
+              ),
+            );
+
+        await repository.resolveMissingCard(id, keepInApp: true);
+        expect(
+          (await db.select(db.cards).getSingle()).custodyStatus,
+          CustodyStatus.notInLatestFile,
+        );
+
+        await repository.resolveMissingCard(id, keepInApp: false);
+        final card = await db.select(db.cards).getSingle();
+        expect(card.custodyStatus, CustodyStatus.removed);
+        expect(card.customerNameRaw, 'A');
+        expect(
+          (await (db.select(
+            db.cardPhones,
+          )..where((phone) => phone.cardId.equals(id))).get()).single.phone,
+          '0100',
+        );
+      },
+    );
   });
 
   group('after Excel imports', () {

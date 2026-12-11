@@ -81,6 +81,75 @@ class AppLocalizationsEn extends AppLocalizations {
   String get errorUnexpected => 'Something went wrong. Please try again.';
 
   @override
+  String get importSelectFile => 'Select Excel file';
+
+  @override
+  String get importFile => 'File';
+
+  @override
+  String get importSheet => 'Sheet';
+
+  @override
+  String get importCurrentRunner => 'Current runner';
+
+  @override
+  String get importNotConfigured => 'Not configured';
+
+  @override
+  String get importConfirmRunner => 'Confirm runner';
+
+  @override
+  String get importTotalRows => 'Total source rows';
+
+  @override
+  String get importIncludedRows => 'Included rows';
+
+  @override
+  String get importExcludedRows => 'Excluded rows';
+
+  @override
+  String get importValidRows => 'Valid rows';
+
+  @override
+  String get importInvalidRows => 'Invalid rows';
+
+  @override
+  String get importDuplicateRows => 'Duplicate records';
+
+  @override
+  String get importDistinctRunners => 'Distinct runner codes';
+
+  @override
+  String get importHeaderMapping => 'Header mapping';
+
+  @override
+  String get importUnknown => 'Unknown';
+
+  @override
+  String get importConfirmInvalidRows => 'Exclude invalid rows and continue';
+
+  @override
+  String get importCommit => 'Import snapshot';
+
+  @override
+  String get importing => 'Importing...';
+
+  @override
+  String get importSuccess => 'Import completed';
+
+  @override
+  String get importNewCards => 'New cards';
+
+  @override
+  String get importUpdatedCards => 'Updated cards';
+
+  @override
+  String get importUnchangedCards => 'Unchanged cards';
+
+  @override
+  String get importMissingCards => 'Missing from this snapshot';
+
+  @override
   String get cardsSearchHint => 'Search by ZIP5, name or bank / card';
 
   @override
@@ -136,6 +205,23 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get cardsMissingHint =>
       'This card is absent from the latest Excel file. That does not mean it was delivered or returned.';
+
+  @override
+  String get missingCardDecisionTitle =>
+      'What do you want to do with this card?';
+
+  @override
+  String get missingCardKeep => 'Keep in app';
+
+  @override
+  String get missingCardRemove => 'Remove';
+
+  @override
+  String get missingCardRemoveDescription =>
+      'The card will be hidden from the active custody lists. Its local data will be kept.';
+
+  @override
+  String get missingCardResolved => 'Card decision saved';
 
   @override
   String get badgeUrgent => 'Urgent';

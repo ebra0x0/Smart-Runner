@@ -1,11 +1,14 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_runner/app/router/app_router.dart';
 import 'package:smart_runner/app/router/not_found_page.dart';
 import 'package:smart_runner/app/router/route_names.dart';
 import 'package:smart_runner/core/localization/generated/app_localizations_en.dart';
+import 'package:smart_runner/core/database/app_database.dart';
 import 'package:smart_runner/features/cards/presentation/pages/cards_page.dart';
 import 'package:smart_runner/features/closing/presentation/pages/closing_page.dart';
+import 'package:smart_runner/features/excel_import/data/card_import_service.dart';
 import 'package:smart_runner/features/excel_import/presentation/pages/excel_import_page.dart';
 import 'package:smart_runner/features/follow_ups/presentation/pages/follow_ups_page.dart';
 import 'package:smart_runner/features/route/presentation/pages/route_page.dart';
@@ -63,6 +66,26 @@ void main() {
       expect(find.byType(entry.value), findsOneWidget);
     });
   }
+
+  testWidgets('Excel import route passes its configured service to the page', (
+    tester,
+  ) async {
+    final database = AppDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    final importService = CardImportService(database: database);
+    final router = createAppRouter(
+      initialLocation: RoutePaths.excelImport,
+      createImportService: () => importService,
+    );
+    await pumpApp(tester, createRouter: () => router);
+
+    expect(
+      tester
+          .widget<ExcelImportPage>(find.byType(ExcelImportPage))
+          .importService,
+      same(importService),
+    );
+  });
 
   testWidgets('the root path redirects to Today', (tester) async {
     final router = createAppRouter(initialLocation: RoutePaths.settings);

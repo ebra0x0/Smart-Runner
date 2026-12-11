@@ -30,6 +30,12 @@ class _ControlledRepository implements CardsRepository {
 
   @override
   Future<void> updateLocalNotes(int cardId, String? notes) async {}
+
+  @override
+  Future<void> resolveMissingCard(
+    int cardId, {
+    required bool keepInApp,
+  }) async {}
 }
 
 const _debounce = Duration(milliseconds: 10);
