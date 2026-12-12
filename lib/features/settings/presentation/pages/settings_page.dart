@@ -4,6 +4,7 @@ import 'package:smart_runner/core/localization/l10n_extension.dart';
 import 'package:smart_runner/core/theme/app_spacing.dart';
 import 'package:smart_runner/features/settings/presentation/cubit/app_preferences_cubit.dart';
 import 'package:smart_runner/features/settings/presentation/cubit/app_preferences_state.dart';
+import 'package:smart_runner/core/settings/distributor_codes.dart';
 
 /// Foundation-level settings: language and theme only. Business settings
 /// (message texts, periods, retention reminder, holidays) belong to later tasks.
@@ -27,6 +28,9 @@ class SettingsPage extends StatelessWidget {
               const SizedBox(height: AppSpacing.lg),
               _SectionLabel(l10n.settingsTheme),
               const _ThemeSelector(),
+              const SizedBox(height: AppSpacing.lg),
+              _SectionLabel(l10n.settingsDistributor),
+              const _DistributorCodeSection(),
               const SizedBox(height: AppSpacing.lg),
               Text(
                 l10n.settingsNote,
@@ -110,6 +114,73 @@ class _ThemeSelector extends StatelessWidget {
           selected: {state.themeMode},
           onSelectionChanged: (selection) =>
               context.read<AppPreferencesCubit>().setThemeMode(selection.first),
+        );
+      },
+    );
+  }
+}
+
+class _DistributorCodeSection extends StatefulWidget {
+  const _DistributorCodeSection();
+
+  @override
+  State<_DistributorCodeSection> createState() =>
+      _DistributorCodeSectionState();
+}
+
+class _DistributorCodeSectionState extends State<_DistributorCodeSection> {
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return BlocBuilder<AppPreferencesCubit, AppPreferencesState>(
+      buildWhen: (previous, current) =>
+          previous.distributorCode != current.distributorCode ||
+          previous.distributorCodeLoading != current.distributorCodeLoading,
+      builder: (context, state) {
+        if (state.distributorCodeLoading) {
+          return const LinearProgressIndicator();
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              state.distributorCode == null
+                  ? l10n.distributorNotConfigured
+                  : '${l10n.distributorCode}: ${state.distributorCode}',
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            DropdownButtonFormField<String>(
+              initialValue: distributorCodes.contains(state.distributorCode)
+                  ? state.distributorCode
+                  : null,
+              isExpanded: true,
+              items: distributorCodes
+                  .map(
+                    (code) => DropdownMenuItem(value: code, child: Text(code)),
+                  )
+                  .toList(growable: false),
+              decoration: InputDecoration(
+                labelText: l10n.distributorCode,
+                hintText: l10n.distributorCodeHint,
+              ),
+              onChanged: (code) async {
+                if (code == null) return;
+                final saved = await context
+                    .read<AppPreferencesCubit>()
+                    .setDistributorCode(code);
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      saved == null
+                          ? l10n.distributorCodeInvalid
+                          : l10n.distributorCodeSaved,
+                    ),
+                  ),
+                );
+              },
+            ),
+          ],
         );
       },
     );

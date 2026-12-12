@@ -10,6 +10,7 @@ part 'app_database.g.dart';
 
 @DriftDatabase(
   tables: [
+    AppSettings,
     Cards,
     ImportBatches,
     ImportRows,
@@ -31,7 +32,7 @@ class AppDatabase extends _$AppDatabase {
     : super(executor ?? openDatabaseConnection());
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -41,6 +42,27 @@ class AppDatabase extends _$AppDatabase {
       await _createAppointmentUniqueIndex();
     },
     onUpgrade: (m, from, to) async {
+      if (from < 4) {
+        await m.createTable(appSettings);
+      }
+      if (from < 5) {
+        await m.addColumn(cards, cards.isMissingFromLatestSnapshot);
+        await m.addColumn(importBatches, importBatches.runnerCode);
+        await customStatement(
+          'UPDATE cards SET is_missing_from_latest_snapshot = 1, '
+          'custody_status = \'inCustody\' '
+          'WHERE custody_status = \'notInLatestFile\'',
+        );
+        await customStatement(
+          'UPDATE cards SET last_import_batch_id = ('
+          'SELECT MAX(import_batch_id) FROM card_source_snapshots '
+          'WHERE card_id = cards.id'
+          ') WHERE EXISTS ('
+          'SELECT 1 FROM card_source_snapshots '
+          'WHERE card_id = cards.id'
+          ')',
+        );
+      }
       if (from < 2) {
         await m.createTable(followUps);
         await _createFollowUpIndexes();

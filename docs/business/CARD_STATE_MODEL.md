@@ -30,11 +30,15 @@ The app never changes dimension A on its own. It only reflects imported values a
 |---|---|---|
 | In my custody (official) | Transferred to me in the company system | CONFIRMED (S) |
 | In my custody (added manually, not yet in any Excel) | Added after the last snapshot | CONFIRMED (S) need; wording PROPOSED |
-| Not in latest Excel (awaiting verification) | Absent from the newest daily file; shown differently; the distributor confirms removal and says whether it was delivered or returned | CONFIRMED (S, R3, R4, R5) |
 | Removed from custody list (temporary) | The distributor confirmed the card is not with him | CONFIRMED (R3). Meaning of "temporary" and fate of local data UNKNOWN (OQ-047) |
 | Returned to company | Distributor confirmed return; card is back at the branch and may be re-issued if `Final` has not passed | CONFIRMED (S, R2); visibility in lists UNKNOWN (OQ-025) |
 | Delivered | Distributor recorded delivery (to the customer, or to a bank branch); the card stays visible until closed and its voucher is handed over | CONFIRMED (S, R4, R5) |
 | Held by another distributor / transferred out | Not described in the spec | UNKNOWN |
+
+Absence from the latest Excel is a separate reconciliation marker, not a
+custody transition. The card keeps its existing custody state and remains
+available for review until the distributor confirms a documented operation.
+The app records which import last contained the card.
 
 ## C. Local organisational status (PROPOSED, requires owner confirmation)
 
@@ -75,7 +79,7 @@ Returned cards have a shorter path: awaiting closing (with return reason) → cl
 | T1 | B | (none) → In my custody (official) | Excel import contains card | CONFIRMED |
 | T2 | B | (none) → In my custody (manual) | Distributor adds card after export | CONFIRMED |
 | T3 | B | Manual → Official | Later Excel contains same `ZIP5` | CONFIRMED need; merge rules → [EXCEL_IMPORT_RULES.md](EXCEL_IMPORT_RULES.md) |
-| T4 | B | Official → Not in latest Excel | Newer daily file lacks the card | CONFIRMED (S, R3) |
+| T4 | Reconciliation | Present → marked absent from latest snapshot | Newer daily file lacks the card; custody state is unchanged | CONFIRMED (S, R3) |
 | T5 | B | Any → Returned to company | Distributor confirms return was done officially (and picks a return reason) | CONFIRMED principle; reason list OQ-058 |
 | T6 | B | Any → Delivered | Distributor confirms delivery (customer or bank branch) | CONFIRMED principle |
 | T7 | A | Any → Returned | Company system change | CONFIRMED (R1); done outside the app |
@@ -89,7 +93,7 @@ Returned cards have a shorter path: awaiting closing (with return reason) → cl
 | T15 | B | Final card → Delivered on the `Final` day | Distributor delivers | CONFIRMED (R3) |
 | T16 | B | Returned → back in custody | Company re-issues the card (only if `Final` has not passed) | CONFIRMED (R2, R3); the count restarts from the new `SorDate` |
 | T17 | B/C | In custody → flagged return-required (alert) | Customer card: 3rd working day (or the bank's longer limit); branch card: 2nd working day; `SorDate` day = day 1 | CONFIRMED (R3, R4, R5) |
-| T18 | B | Not in latest Excel → asks delivered or returned → Removed after confirmation | Distributor confirms | CONFIRMED (R3, R4, R5); delivered → data page + voucher question; permanence UNKNOWN (OQ-047) |
+| T18 | Reconciliation | Missing marker → asks delivered or returned → documented custody action | Distributor confirms | CONFIRMED (R3, R4, R5); delivered → data page + voucher question; permanence UNKNOWN (OQ-047) |
 | T19 | B/C | Return-required → kept one more day | Day 3 ended, customer reached later, supervisor informed | CONFIRMED (R3); rules UNKNOWN (OQ-048) |
 | T20 | E | (none) → Awaiting closing | Card marked delivered or returned; leaves the route; appears on the Closing page (page is shown after the last route card; can be used later) | CONFIRMED (R5) |
 | T21 | E | Awaiting closing → Closed in company system | Distributor closes the card in the company system and confirms; counted in that day's productivity | CONFIRMED (R5) |
@@ -102,17 +106,16 @@ stateDiagram-v2
     [*] --> InCustodyOfficial: Excel import
     [*] --> InCustodyManual: Manual add
     InCustodyManual --> InCustodyOfficial: Later Excel has same ZIP5
-    InCustodyOfficial --> NotInLatestExcel: Newer Excel lacks card
-    NotInLatestExcel --> InCustodyOfficial: Appears again
     InCustodyOfficial --> Delivered: Distributor confirms delivery
     InCustodyOfficial --> ReturnedToCompany: Distributor confirms return and reason
-    NotInLatestExcel --> ReturnedToCompany: Distributor says returned
-    NotInLatestExcel --> Delivered: Distributor says delivered, fills data page
-    NotInLatestExcel --> RemovedTemporarily: Distributor confirms not with him
     ReturnedToCompany --> InCustodyOfficial: Company re-issues (Final not passed)
     Delivered --> AwaitingClosing
     ReturnedToCompany --> AwaitingClosing
     AwaitingClosing --> ClosedInSystem: Distributor closes in company system
     ClosedInSystem --> FullyClosed: Voucher handed over
     FullyClosed --> [*]
+    note right of InCustodyOfficial
+      Absence from the latest snapshot is a separate review marker.
+      It does not change custody state.
+    end note
 ```

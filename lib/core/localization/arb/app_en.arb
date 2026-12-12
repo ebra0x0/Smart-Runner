@@ -22,11 +22,22 @@
   "themeLight": "Light",
   "themeDark": "Dark",
   "settingsNote": "These choices apply until the app is closed. Saving them will be added together with the local database.",
+  "settingsDistributor": "Distributor",
+  "distributorCode": "Distributor code",
+  "distributorCodeHint": "Enter the fixed distributor code",
+  "distributorNotConfigured": "Distributor code is not configured",
+  "distributorCodeSaved": "Distributor code saved",
+  "distributorCodeInvalid": "Enter a valid distributor code",
+  "distributorCodeRequired": "Configure the distributor code in Settings before importing",
+  "save": "Save",
   "notFoundTitle": "Page not found",
   "notFoundAction": "Back to Today",
   "errorStartup": "The app could not start. Please close it and open it again.",
   "errorUnexpected": "Something went wrong. Please try again.",
   "importSelectFile": "Select Excel file",
+  "importProcessingReading": "Reading Excel file...",
+  "importProcessingParsing": "Parsing and validating workbook...",
+  "importProcessingSaving": "Saving import transaction...",
   "importFile": "File",
   "importSheet": "Sheet",
   "importCurrentRunner": "Current runner",
@@ -80,6 +91,35 @@
   "cardsNoResultsDescription": "Try a different search or reset the filters.",
   "cardsRetry": "Try again",
   "cardsMissingHint": "This card is absent from the latest Excel file. That does not mean it was delivered or returned.",
+  "cardsSelectAll": "Select All",
+  "cardsDeselectAll": "Deselect All",
+  "cardsSelectedCount": "{count} selected",
+  "@cardsSelectedCount": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "cardsSelectCard": "Select card {zip5}",
+  "@cardsSelectCard": {
+    "placeholders": {
+      "zip5": {"type": "String"}
+    }
+  },
+  "cardsRemoveSelected": "Remove Selected from Custody",
+  "cardsRemoveSelectedTitle": "Remove selected cards?",
+  "cardsRemoveSelectedConfirmation": "Remove {count} selected cards from active custody? They will not be permanently deleted; their local data will be kept.",
+  "@cardsRemoveSelectedConfirmation": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "cardsRemovedSelected": "{count} cards removed from active custody.",
+  "@cardsRemovedSelected": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "cardsRemoveSelectedFailed": "Could not remove the selected cards. No custody data was changed.",
   "missingCardDecisionTitle": "What do you want to do with this card?",
   "missingCardKeep": "Keep in app",
   "missingCardRemove": "Remove",

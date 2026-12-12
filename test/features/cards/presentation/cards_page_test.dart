@@ -22,8 +22,10 @@ void main() {
     WidgetTester tester,
     FakeCardsRepository repo, {
     AppPreferencesCubit? preferences,
+    bool largeListViewport = false,
   }) async {
     useNarrowScreen(tester);
+    if (largeListViewport) tester.view.physicalSize = const Size(400, 1600);
     await pumpApp(tester, cardsRepository: repo, preferences: preferences);
     await tester.tap(find.byIcon(Icons.credit_card_outlined));
     await tester.pumpAndSettle();
@@ -38,6 +40,24 @@ void main() {
         customerName: 'Mona Samir',
         custodyStatus: CustodyStatus.notInLatestFile,
       ),
+    ],
+  );
+
+  FakeCardsRepository reconciliationCards() => FakeCardsRepository(
+    cards: [
+      buildSummary(
+        id: 1,
+        zip5: 'AA111',
+        customerName: 'Ahmed Ali',
+        custodyStatus: CustodyStatus.notInLatestFile,
+      ),
+      buildSummary(
+        id: 2,
+        zip5: 'BB222',
+        customerName: 'Mona Samir',
+        custodyStatus: CustodyStatus.notInLatestFile,
+      ),
+      buildSummary(id: 3, zip5: 'CC333', customerName: 'Karim'),
     ],
   );
 
@@ -117,6 +137,167 @@ void main() {
     await tester.pumpAndSettle();
     expect(repo.queries.last, const CardsQuery());
     expect(find.byType(CardListItem), findsNWidgets(2));
+  });
+
+  testWidgets('select all is limited to eligible cards and supports toggles', (
+    tester,
+  ) async {
+    await openCards(tester, reconciliationCards(), largeListViewport: true);
+
+    expect(find.byType(Checkbox), findsNWidgets(2));
+    expect(
+      find.descendant(
+        of: find.ancestor(
+          of: find.text('Karim'),
+          matching: find.byType(CardListItem),
+        ),
+        matching: find.byType(Checkbox),
+      ),
+      findsNothing,
+    );
+    expect(
+      tester
+          .widget<FilledButton>(
+            find.widgetWithText(FilledButton, en.cardsRemoveSelected),
+          )
+          .onPressed,
+      isNull,
+    );
+
+    await tester.tap(find.text(en.cardsSelectAll));
+    await tester.pumpAndSettle();
+    expect(find.text(en.cardsSelectedCount(2)), findsOneWidget);
+    expect(find.text(en.cardsDeselectAll), findsOneWidget);
+    expect(
+      tester
+          .widget<Checkbox>(
+            find.descendant(
+              of: find.ancestor(
+                of: find.text('Mona Samir'),
+                matching: find.byType(CardListItem),
+              ),
+              matching: find.byType(Checkbox),
+            ),
+          )
+          .value,
+      isTrue,
+    );
+
+    await tester.tap(
+      find.descendant(
+        of: find.ancestor(
+          of: find.text('Mona Samir'),
+          matching: find.byType(CardListItem),
+        ),
+        matching: find.byType(Checkbox),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(en.cardsSelectedCount(1)), findsOneWidget);
+    expect(find.text(en.cardsSelectAll), findsOneWidget);
+
+    await tester.tap(find.text(en.cardsSelectAll));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(en.cardsDeselectAll));
+    await tester.pumpAndSettle();
+    expect(find.text(en.cardsSelectedCount(0)), findsOneWidget);
+    expect(
+      tester
+          .widget<FilledButton>(
+            find.widgetWithText(FilledButton, en.cardsRemoveSelected),
+          )
+          .onPressed,
+      isNull,
+    );
+  });
+
+  testWidgets('selecting a checkbox does not open card details', (
+    tester,
+  ) async {
+    await openCards(tester, reconciliationCards());
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(CardListItem).first,
+        matching: find.byType(Checkbox),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(CardDetailsPage), findsNothing);
+    expect(find.text(en.cardsSelectedCount(1)), findsOneWidget);
+  });
+
+  testWidgets('selection is cleared when the displayed list changes', (
+    tester,
+  ) async {
+    await openCards(tester, reconciliationCards(), largeListViewport: true);
+    await tester.tap(
+      find.descendant(
+        of: find.byType(CardListItem).first,
+        matching: find.byType(Checkbox),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), 'Mona');
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+
+    expect(find.text(en.cardsSelectedCount(0)), findsOneWidget);
+    expect(
+      tester
+          .widget<Checkbox>(
+            find.descendant(
+              of: find.byType(CardListItem).first,
+              matching: find.byType(Checkbox),
+            ),
+          )
+          .value,
+      isFalse,
+    );
+  });
+
+  testWidgets('bulk removal confirms the count and reports success', (
+    tester,
+  ) async {
+    final repo = reconciliationCards();
+    await openCards(tester, repo);
+    await tester.tap(find.text(en.cardsSelectAll));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(en.cardsRemoveSelected));
+    await tester.pumpAndSettle();
+
+    expect(find.text(en.cardsRemoveSelectedConfirmation(2)), findsOneWidget);
+    expect(find.textContaining('not be permanently deleted'), findsOneWidget);
+
+    await tester.tap(
+      find.widgetWithText(FilledButton, en.cardsRemoveSelected).last,
+    );
+    await tester.pumpAndSettle();
+
+    expect(repo.removedMissingCards, [1, 2]);
+    expect(find.text(en.cardsRemovedSelected(2)), findsOneWidget);
+    expect(find.text(en.cardsSelectedCount(0)), findsOneWidget);
+  });
+
+  testWidgets('bulk removal failure keeps the selection and reports failure', (
+    tester,
+  ) async {
+    final repo = reconciliationCards()..failRemovingCards = true;
+    await openCards(tester, repo);
+    await tester.tap(find.text(en.cardsSelectAll));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(en.cardsRemoveSelected));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.widgetWithText(FilledButton, en.cardsRemoveSelected).last,
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text(en.cardsRemoveSelectedFailed), findsOneWidget);
+    expect(find.text(en.cardsSelectedCount(2)), findsOneWidget);
+    expect(repo.removedMissingCards, isEmpty);
   });
 
   testWidgets('shows follow-up badges and follow-up filters combine', (
@@ -241,7 +422,7 @@ void main() {
         zip5: 'BB222',
         custodyStatus: CustodyStatus.notInLatestFile,
       );
-    await openCards(tester, repo);
+    await openCards(tester, repo, largeListViewport: true);
 
     await tester.tap(find.text('Mona Samir'));
     await tester.pumpAndSettle();

@@ -12,7 +12,8 @@ import 'package:smart_runner/features/cards/domain/entities/cards_query.dart';
 import 'package:smart_runner/features/cards/domain/repositories/cards_repository.dart';
 
 /// Drift implementation. Search, filtering, ordering and limiting all run in
-/// SQL; the only write is the local note, which never touches company columns.
+/// SQL; writes affect only local notes and custody decisions, never company
+/// columns.
 ///
 /// Log messages are static: no customer data ever reaches the logger.
 class DriftCardsRepository implements CardsRepository {
@@ -71,9 +72,18 @@ class DriftCardsRepository implements CardsRepository {
     CardsQuery query,
     Set<int> followUpCardIds,
   ) {
-    Expression<bool> expr = c.custodyStatus.isInValues(
-      query.custodyStatuses.toList(),
-    );
+    final selectedStatuses = query.custodyStatuses.toList();
+    Expression<bool> custody = c.custodyStatus.isInValues(selectedStatuses);
+    if (query.custodyFilter == CustodyFilter.notInLatestFile) {
+      custody =
+          (c.custodyStatus.isInValues([
+                CustodyStatus.inCustody,
+                CustodyStatus.notInLatestFile,
+              ]) &
+              c.isMissingFromLatestSnapshot.equals(true)) |
+          c.custodyStatus.equalsValue(CustodyStatus.notInLatestFile);
+    }
+    Expression<bool> expr = custody;
     final destination = query.destination;
     if (destination != null) {
       expr = expr & c.destination.equalsValue(destination);
@@ -191,7 +201,7 @@ class DriftCardsRepository implements CardsRepository {
       localAddress: localAddress,
       importedStatus: row.sorResultRaw,
       finalDateRaw: row.finalRaw,
-      custodyStatus: row.custodyStatus,
+      custodyStatus: _displayCustodyStatus(row),
       destination: row.destination,
       origin: row.origin,
       isUrgent: row.isUrgent,
@@ -199,14 +209,31 @@ class DriftCardsRepository implements CardsRepository {
     );
   }
 
+  CustodyStatus _displayCustodyStatus(Card row) {
+    if (row.isMissingFromLatestSnapshot &&
+        row.custodyStatus == CustodyStatus.inCustody) {
+      return CustodyStatus.notInLatestFile;
+    }
+    return row.custodyStatus;
+  }
+
   @override
   Stream<CardsCounts> watchCounts() {
     final cards = _db.cards;
     final inCustody = cards.id.count(
-      filter: cards.custodyStatus.equalsValue(CustodyStatus.inCustody),
+      filter: cards.custodyStatus.isInValues([
+        CustodyStatus.inCustody,
+        CustodyStatus.notInLatestFile,
+      ]),
     );
     final missing = cards.id.count(
-      filter: cards.custodyStatus.equalsValue(CustodyStatus.notInLatestFile),
+      filter:
+          cards.custodyStatus.isInValues([
+            CustodyStatus.inCustody,
+            CustodyStatus.notInLatestFile,
+          ]) &
+          (cards.isMissingFromLatestSnapshot.equals(true) |
+              cards.custodyStatus.equalsValue(CustodyStatus.notInLatestFile)),
     );
     final query = _db.selectOnly(cards)..addColumns([inCustody, missing]);
     return _logged(
@@ -308,7 +335,7 @@ class DriftCardsRepository implements CardsRepository {
       firstDay: row.firstDayRaw,
       finalDate: row.finalRaw,
       finalGov: row.finalGovRaw,
-      custodyStatus: row.custodyStatus,
+      custodyStatus: _displayCustodyStatus(row),
       destination: row.destination,
       origin: row.origin,
       isUrgent: row.isUrgent,
@@ -363,17 +390,49 @@ class DriftCardsRepository implements CardsRepository {
   @override
   Future<void> resolveMissingCard(int cardId, {required bool keepInApp}) async {
     try {
-      await (_db.update(_db.cards)..where((c) => c.id.equals(cardId))).write(
-        CardsCompanion(
-          custodyStatus: Value(
-            keepInApp ? CustodyStatus.notInLatestFile : CustodyStatus.removed,
+      if (!keepInApp) {
+        await (_db.update(_db.cards)..where((c) => c.id.equals(cardId))).write(
+          CardsCompanion(
+            custodyStatus: const Value(CustodyStatus.removed),
+            isMissingFromLatestSnapshot: const Value(false),
+            updatedAt: Value(DateTime.now()),
           ),
-          updatedAt: Value(DateTime.now()),
-        ),
-      );
+        );
+      }
     } catch (error, stackTrace) {
       _logger.error(
         'Resolving missing card failed',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      rethrow;
+    }
+  }
+
+  @override
+  Future<int> removeMissingCardsFromCustody(List<int> cardIds) async {
+    final ids = cardIds.toSet().toList();
+    if (ids.isEmpty) return 0;
+    try {
+      return await _db.transaction(() async {
+        return (_db.update(_db.cards)..where(
+              (c) =>
+                  c.id.isIn(ids) &
+                  (c.custodyStatus.equalsValue(CustodyStatus.notInLatestFile) |
+                      (c.custodyStatus.equalsValue(CustodyStatus.inCustody) &
+                          c.isMissingFromLatestSnapshot.equals(true))),
+            ))
+            .write(
+              CardsCompanion(
+                custodyStatus: const Value(CustodyStatus.removed),
+                isMissingFromLatestSnapshot: const Value(false),
+                updatedAt: Value(_now()),
+              ),
+            );
+      });
+    } catch (error, stackTrace) {
+      _logger.error(
+        'Removing reconciliation cards from custody failed',
         error: error,
         stackTrace: stackTrace,
       );

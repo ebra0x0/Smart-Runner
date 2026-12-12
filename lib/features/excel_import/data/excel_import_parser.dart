@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:excel/excel.dart' as xlsx;
 import 'package:smart_runner/core/database/enums/database_enums.dart';
+import 'package:smart_runner/core/settings/distributor_codes.dart';
 
 const expectedImportColumns = <String>{
   'ZIP5',
@@ -157,6 +158,12 @@ class SourceCardRow {
     final rawRunner = value('RUNNER');
     if (raw.containsKey('RUNNER') && rawRunner == null) {
       addIssue(ImportIssueCode.missingRunner, 'Missing runner code');
+    } else if (rawRunner != null &&
+        !isValidDistributorCode(normalizeRunnerCode(rawRunner))) {
+      addIssue(
+        ImportIssueCode.invalidRunner,
+        'Invalid distributor code: $rawRunner',
+      );
     }
 
     sorDate = _parseWallClock(value('SorDate'), 'SorDate');
@@ -325,9 +332,16 @@ class ExcelImportParser {
       );
     }
 
-    final availableSheets = workbook.tables.keys.toList(growable: false);
+    final availableSheets = workbook.tables.keys.toSet().toList(
+      growable: false,
+    );
+    final defaultSheet = workbook.getDefaultSheet();
     final selectedSheet =
-        sheetName ?? workbook.getDefaultSheet() ?? availableSheets.first;
+        sheetName != null && availableSheets.contains(sheetName)
+        ? sheetName
+        : defaultSheet != null && availableSheets.contains(defaultSheet)
+        ? defaultSheet
+        : availableSheets.first;
     final table = _readWorkbook(workbook, selectedSheet);
     return _parseTable(
       rows: table.rows,

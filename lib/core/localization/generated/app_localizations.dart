@@ -209,6 +209,54 @@ abstract class AppLocalizations {
   /// **'These choices apply until the app is closed. Saving them will be added together with the local database.'**
   String get settingsNote;
 
+  /// No description provided for @settingsDistributor.
+  ///
+  /// In en, this message translates to:
+  /// **'Distributor'**
+  String get settingsDistributor;
+
+  /// No description provided for @distributorCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Distributor code'**
+  String get distributorCode;
+
+  /// No description provided for @distributorCodeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the fixed distributor code'**
+  String get distributorCodeHint;
+
+  /// No description provided for @distributorNotConfigured.
+  ///
+  /// In en, this message translates to:
+  /// **'Distributor code is not configured'**
+  String get distributorNotConfigured;
+
+  /// No description provided for @distributorCodeSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Distributor code saved'**
+  String get distributorCodeSaved;
+
+  /// No description provided for @distributorCodeInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid distributor code'**
+  String get distributorCodeInvalid;
+
+  /// No description provided for @distributorCodeRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Configure the distributor code in Settings before importing'**
+  String get distributorCodeRequired;
+
+  /// No description provided for @save.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get save;
+
   /// No description provided for @notFoundTitle.
   ///
   /// In en, this message translates to:
@@ -238,6 +286,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Select Excel file'**
   String get importSelectFile;
+
+  /// No description provided for @importProcessingReading.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading Excel file...'**
+  String get importProcessingReading;
+
+  /// No description provided for @importProcessingParsing.
+  ///
+  /// In en, this message translates to:
+  /// **'Parsing and validating workbook...'**
+  String get importProcessingParsing;
+
+  /// No description provided for @importProcessingSaving.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving import transaction...'**
+  String get importProcessingSaving;
 
   /// No description provided for @importFile.
   ///
@@ -520,6 +586,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This card is absent from the latest Excel file. That does not mean it was delivered or returned.'**
   String get cardsMissingHint;
+
+  /// No description provided for @cardsSelectAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Select All'**
+  String get cardsSelectAll;
+
+  /// No description provided for @cardsDeselectAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Deselect All'**
+  String get cardsDeselectAll;
+
+  /// No description provided for @cardsSelectedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} selected'**
+  String cardsSelectedCount(int count);
+
+  /// No description provided for @cardsSelectCard.
+  ///
+  /// In en, this message translates to:
+  /// **'Select card {zip5}'**
+  String cardsSelectCard(String zip5);
+
+  /// No description provided for @cardsRemoveSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove Selected from Custody'**
+  String get cardsRemoveSelected;
+
+  /// No description provided for @cardsRemoveSelectedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove selected cards?'**
+  String get cardsRemoveSelectedTitle;
+
+  /// No description provided for @cardsRemoveSelectedConfirmation.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove {count} selected cards from active custody? They will not be permanently deleted; their local data will be kept.'**
+  String cardsRemoveSelectedConfirmation(int count);
+
+  /// No description provided for @cardsRemovedSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} cards removed from active custody.'**
+  String cardsRemovedSelected(int count);
+
+  /// No description provided for @cardsRemoveSelectedFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not remove the selected cards. No custody data was changed.'**
+  String get cardsRemoveSelectedFailed;
 
   /// No description provided for @missingCardDecisionTitle.
   ///

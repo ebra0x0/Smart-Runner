@@ -22,34 +22,43 @@ class _ExcelImportPageState extends State<ExcelImportPage> {
       (throw StateError(
         'CardImportService was not provided to ExcelImportPage.',
       ));
+
   Uint8List? _bytes;
   String? _fileName;
   ImportPreview? _preview;
   ImportCommitSummary? _summary;
-  final _runnerController = TextEditingController();
   final Map<int, String?> _manualMappings = {};
   bool _parsing = false;
   bool _importing = false;
   bool _confirmedInvalidRows = false;
   String? _error;
+  String? _processingStage;
+  String? _selectedSheetName;
+  int _previewRequestId = 0;
 
   @override
   void dispose() {
-    _runnerController.dispose();
     super.dispose();
   }
 
   Future<void> _pickFile() async {
+    final requestId = ++_previewRequestId;
     setState(() {
       _error = null;
       _summary = null;
       _preview = null;
+      _selectedSheetName = null;
     });
     final result = await FilePicker.pickFiles(
       type: FileType.custom,
       allowedExtensions: const ['xlsx'],
     );
     if (!mounted || result.isEmpty) return;
+    setState(() {
+      _parsing = true;
+      _processingStage = 'reading';
+      _error = null;
+    });
     final bytes = await result.single.readAsBytes();
     if (!mounted) return;
 
@@ -57,19 +66,23 @@ class _ExcelImportPageState extends State<ExcelImportPage> {
       _bytes = bytes;
       _fileName = result.single.name;
       _parsing = true;
+      _processingStage = 'reading';
     });
     try {
-      final preview = _service.previewFile(
+      if (mounted) setState(() => _processingStage = 'parsing');
+      final preview = await _service.previewFile(
         bytes: _bytes!,
         fileName: _fileName!,
       );
-      if (!mounted) return;
+      if (!mounted || requestId != _previewRequestId) return;
       setState(() {
         _preview = preview;
         _manualMappings.clear();
+        _selectedSheetName = preview.sheetName;
+        _processingStage = null;
       });
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || requestId != _previewRequestId) return;
       setState(() => _error = error.toString());
     } finally {
       if (mounted) setState(() => _parsing = false);
@@ -77,31 +90,52 @@ class _ExcelImportPageState extends State<ExcelImportPage> {
   }
 
   void _selectSheet(String sheetName) {
+    final requestId = ++_previewRequestId;
+    setState(() {
+      _selectedSheetName = sheetName;
+      _preview = null;
+      _error = null;
+      _confirmedInvalidRows = false;
+      _manualMappings.clear();
+      _parsing = true;
+      _processingStage = 'parsing';
+    });
     _service.selectSheet(sheetName);
-    _refreshPreview();
+    _refreshPreview(requestId: requestId);
   }
 
-  void _refreshPreview() {
+  Future<void> _refreshPreview({int? requestId}) async {
+    final currentRequest = requestId ?? ++_previewRequestId;
     if (_bytes == null || _fileName == null) return;
-    setState(() => _parsing = true);
+    setState(() {
+      _parsing = true;
+      _processingStage = 'parsing';
+    });
     try {
       _service.configureMapping(
         manualMappings: _manualMappings.isEmpty ? null : _manualMappings,
       );
-      final preview = _service.previewFile(
+      final preview = await _service.previewFile(
         bytes: _bytes!,
         fileName: _fileName!,
       );
-      if (!mounted) return;
+      if (!mounted || currentRequest != _previewRequestId) return;
+      if (preview.sheetName != _selectedSheetName) return;
       setState(() {
         _preview = preview;
         _confirmedInvalidRows = false;
+        _processingStage = null;
       });
     } catch (error) {
-      if (!mounted) return;
-      setState(() => _error = error.toString());
+      if (!mounted || currentRequest != _previewRequestId) return;
+      setState(() {
+        _preview = null;
+        _error = error.toString();
+      });
     } finally {
-      if (mounted) setState(() => _parsing = false);
+      if (mounted && currentRequest == _previewRequestId && _parsing) {
+        setState(() => _parsing = false);
+      }
     }
   }
 
@@ -110,18 +144,13 @@ class _ExcelImportPageState extends State<ExcelImportPage> {
     _refreshPreview();
   }
 
-  void _confirmRunner() {
-    final code = _runnerController.text.trim();
-    if (code.isEmpty) return;
-    _service.configureRunner(code);
-    _refreshPreview();
-  }
-
   Future<void> _commit() async {
     if (_importing ||
+        _parsing ||
         _bytes == null ||
         _fileName == null ||
         _preview == null ||
+        _preview!.sheetName != _selectedSheetName ||
         !_preview!.canCommit ||
         (_preview!.hasInvalidRows && !_confirmedInvalidRows)) {
       return;
@@ -129,6 +158,7 @@ class _ExcelImportPageState extends State<ExcelImportPage> {
     setState(() {
       _importing = true;
       _error = null;
+      _processingStage = 'saving';
     });
     try {
       final summary = await _service.importFile(
@@ -137,6 +167,7 @@ class _ExcelImportPageState extends State<ExcelImportPage> {
       );
       if (!mounted) return;
       setState(() => _summary = summary);
+      setState(() => _processingStage = null);
     } catch (error) {
       if (!mounted) return;
       setState(() => _error = error.toString());
@@ -172,7 +203,17 @@ class _ExcelImportPageState extends State<ExcelImportPage> {
           const SizedBox(height: 12),
           Text('${l10n.importFile}: $_fileName'),
         ],
-        if (_parsing) const LinearProgressIndicator(),
+        if (_parsing || _importing) ...[
+          const LinearProgressIndicator(),
+          const SizedBox(height: 8),
+          Text(
+            _processingStage == 'saving'
+                ? l10n.importProcessingSaving
+                : _processingStage == 'reading'
+                ? l10n.importProcessingReading
+                : l10n.importProcessingParsing,
+          ),
+        ],
         if (_error != null) ...[
           const SizedBox(height: 12),
           Text(
@@ -188,15 +229,34 @@ class _ExcelImportPageState extends State<ExcelImportPage> {
   Widget _buildPreview(BuildContext context) {
     final preview = _preview!;
     final l10n = context.l10n;
+    final availableSheets = <String>[];
+    for (final name in preview.availableSheets) {
+      if (!availableSheets.contains(name)) availableSheets.add(name);
+    }
+    final requestedSheet = _selectedSheetName ?? preview.sheetName;
+    final selectedSheet = availableSheets.contains(requestedSheet)
+        ? requestedSheet
+        : (availableSheets.contains(preview.sheetName)
+              ? preview.sheetName
+              : null);
+    if (selectedSheet != null && _selectedSheetName != selectedSheet) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _selectedSheetName == selectedSheet) return;
+        _selectedSheetName = selectedSheet;
+      });
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Divider(),
-        if (preview.availableSheets.length > 1)
+        if (availableSheets.length > 1)
           DropdownButtonFormField<String>(
-            initialValue: preview.sheetName,
+            key: ValueKey(
+              'sheet:${selectedSheet ?? ''}:${availableSheets.join('|')}',
+            ),
+            initialValue: selectedSheet,
             decoration: InputDecoration(labelText: l10n.importSheet),
-            items: preview.availableSheets
+            items: availableSheets
                 .map((name) => DropdownMenuItem(value: name, child: Text(name)))
                 .toList(),
             onChanged: (value) {
@@ -207,15 +267,11 @@ class _ExcelImportPageState extends State<ExcelImportPage> {
         Text(
           '${l10n.importCurrentRunner}: ${preview.runnerCode ?? l10n.importNotConfigured}',
         ),
-        if (preview.needsRunnerConfirmation || preview.runnerCode == null) ...[
-          TextField(
-            controller: _runnerController,
-            decoration: InputDecoration(labelText: l10n.importCurrentRunner),
-          ),
+        if (preview.requiresDistributorConfiguration) ...[
           const SizedBox(height: 8),
-          OutlinedButton(
-            onPressed: _confirmRunner,
-            child: Text(l10n.importConfirmRunner),
+          Text(
+            l10n.distributorCodeRequired,
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
           ),
         ],
         const SizedBox(height: 12),

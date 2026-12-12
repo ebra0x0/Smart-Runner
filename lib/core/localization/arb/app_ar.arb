@@ -19,11 +19,22 @@
   "themeLight": "فاتح",
   "themeDark": "داكن",
   "settingsNote": "هذه الاختيارات تسري حتى إغلاق التطبيق، وسيُضاف حفظها مع قاعدة البيانات المحلية.",
+  "settingsDistributor": "الموزع",
+  "distributorCode": "كود الموزع",
+  "distributorCodeHint": "أدخل كود الموزع الثابت",
+  "distributorNotConfigured": "كود الموزع غير مضبوط",
+  "distributorCodeSaved": "تم حفظ كود الموزع",
+  "distributorCodeInvalid": "أدخل كود موزع صالحًا",
+  "distributorCodeRequired": "اضبط كود الموزع من الإعدادات قبل الاستيراد",
+  "save": "حفظ",
   "notFoundTitle": "الصفحة غير موجودة",
   "notFoundAction": "العودة إلى اليوم",
   "errorStartup": "تعذّر تشغيل التطبيق. من فضلك أغلقه ثم افتحه مرة أخرى.",
   "errorUnexpected": "حدث خطأ غير متوقع. حاول مرة أخرى.",
   "importSelectFile": "اختيار ملف إكسيل",
+  "importProcessingReading": "جارٍ قراءة ملف الإكسيل...",
+  "importProcessingParsing": "جارٍ تحليل المصنف والتحقق من البيانات...",
+  "importProcessingSaving": "جارٍ حفظ عملية الاستيراد...",
   "importFile": "الملف",
   "importSheet": "ورقة العمل",
   "importCurrentRunner": "الموزع الحالي",
@@ -77,6 +88,35 @@
   "cardsNoResultsDescription": "جرّب بحثًا تانيًا أو أعد ضبط الفلاتر.",
   "cardsRetry": "حاول مرة أخرى",
   "cardsMissingHint": "الكارت ده مش موجود في آخر ملف إكسيل. ده لا يعني إنه اتسلّم أو اترجّع.",
+  "cardsSelectAll": "تحديد الكل",
+  "cardsDeselectAll": "إلغاء تحديد الكل",
+  "cardsSelectedCount": "تم تحديد {count}",
+  "@cardsSelectedCount": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "cardsSelectCard": "تحديد الكارت {zip5}",
+  "@cardsSelectCard": {
+    "placeholders": {
+      "zip5": {"type": "String"}
+    }
+  },
+  "cardsRemoveSelected": "إزالة المحدد من العهدة",
+  "cardsRemoveSelectedTitle": "إزالة الكروت المحددة؟",
+  "cardsRemoveSelectedConfirmation": "إزالة {count} كروت محددة من العهدة النشطة؟ لن تُحذف نهائيًا وستظل بياناتها المحلية محفوظة.",
+  "@cardsRemoveSelectedConfirmation": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "cardsRemovedSelected": "تمت إزالة {count} كروت من العهدة النشطة.",
+  "@cardsRemovedSelected": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "cardsRemoveSelectedFailed": "تعذرت إزالة الكروت المحددة. لم تتغير بيانات العهدة.",
   "missingCardDecisionTitle": "عايز تعمل إيه للكارت ده؟",
   "missingCardKeep": "الإبقاء في التطبيق",
   "missingCardRemove": "إزالة",

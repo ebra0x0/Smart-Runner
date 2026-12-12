@@ -36,6 +36,9 @@ class _ControlledRepository implements CardsRepository {
     int cardId, {
     required bool keepInApp,
   }) async {}
+
+  @override
+  Future<int> removeMissingCardsFromCustody(List<int> cardIds) async => 0;
 }
 
 const _debounce = Duration(milliseconds: 10);

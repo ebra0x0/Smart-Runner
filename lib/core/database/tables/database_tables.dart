@@ -2,6 +2,16 @@ import 'package:drift/drift.dart';
 import 'package:smart_runner/core/database/converters/date_converters.dart';
 import 'package:smart_runner/core/database/enums/database_enums.dart';
 
+@DataClassName('AppSetting')
+class AppSettings extends Table {
+  TextColumn get key => text()();
+  TextColumn get value => text()();
+  DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
+
+  @override
+  Set<Column<Object>> get primaryKey => {key};
+}
+
 class Cards extends Table {
   IntColumn get id => integer().autoIncrement()();
 
@@ -45,6 +55,9 @@ class Cards extends Table {
 
   /// Dimension B only. Do not merge official/local/attempt/closing states here.
   TextColumn get custodyStatus => textEnum<CustodyStatus>()();
+  /// Reconciliation metadata; snapshot absence never changes custody status.
+  BoolColumn get isMissingFromLatestSnapshot =>
+      boolean().withDefault(const Constant(false))();
   TextColumn get custodyStartSource =>
       textEnum<CustodyStartSource>().nullable()();
 
@@ -52,6 +65,7 @@ class Cards extends Table {
   TextColumn get urgentReason => textEnum<UrgentReason>().nullable()();
   TextColumn get localNotes => text().nullable()();
 
+  /// Last import batch that contained this card.
   IntColumn get lastImportBatchId =>
       integer().nullable().references(ImportBatches, #id)();
 
@@ -69,6 +83,8 @@ class ImportBatches extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get sourceFileName => text().nullable()();
   TextColumn get sheetName => text().nullable()();
+  /// Runner scope used for this batch's snapshot reconciliation.
+  TextColumn get runnerCode => text().nullable()();
   TextColumn get sheetKind => textEnum<ImportSheetKind>()();
   TextColumn get status => textEnum<ImportBatchStatus>()();
 

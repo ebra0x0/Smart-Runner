@@ -1,8 +1,10 @@
-/// Reliable counts taken straight from the database.
+/// Database counts for cards still in custody and the missing-file subset.
 class CardsCounts {
   const CardsCounts({required this.inCustody, required this.notInLatestFile});
 
   final int inCustody;
+
+  /// Cards in custody that were not present in the latest runner snapshot.
   final int notInLatestFile;
 
   @override

@@ -68,6 +68,31 @@ class AppLocalizationsEn extends AppLocalizations {
       'These choices apply until the app is closed. Saving them will be added together with the local database.';
 
   @override
+  String get settingsDistributor => 'Distributor';
+
+  @override
+  String get distributorCode => 'Distributor code';
+
+  @override
+  String get distributorCodeHint => 'Enter the fixed distributor code';
+
+  @override
+  String get distributorNotConfigured => 'Distributor code is not configured';
+
+  @override
+  String get distributorCodeSaved => 'Distributor code saved';
+
+  @override
+  String get distributorCodeInvalid => 'Enter a valid distributor code';
+
+  @override
+  String get distributorCodeRequired =>
+      'Configure the distributor code in Settings before importing';
+
+  @override
+  String get save => 'Save';
+
+  @override
   String get notFoundTitle => 'Page not found';
 
   @override
@@ -82,6 +107,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get importSelectFile => 'Select Excel file';
+
+  @override
+  String get importProcessingReading => 'Reading Excel file...';
+
+  @override
+  String get importProcessingParsing => 'Parsing and validating workbook...';
+
+  @override
+  String get importProcessingSaving => 'Saving import transaction...';
 
   @override
   String get importFile => 'File';
@@ -228,6 +262,42 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get cardsMissingHint =>
       'This card is absent from the latest Excel file. That does not mean it was delivered or returned.';
+
+  @override
+  String get cardsSelectAll => 'Select All';
+
+  @override
+  String get cardsDeselectAll => 'Deselect All';
+
+  @override
+  String cardsSelectedCount(int count) {
+    return '$count selected';
+  }
+
+  @override
+  String cardsSelectCard(String zip5) {
+    return 'Select card $zip5';
+  }
+
+  @override
+  String get cardsRemoveSelected => 'Remove Selected from Custody';
+
+  @override
+  String get cardsRemoveSelectedTitle => 'Remove selected cards?';
+
+  @override
+  String cardsRemoveSelectedConfirmation(int count) {
+    return 'Remove $count selected cards from active custody? They will not be permanently deleted; their local data will be kept.';
+  }
+
+  @override
+  String cardsRemovedSelected(int count) {
+    return '$count cards removed from active custody.';
+  }
+
+  @override
+  String get cardsRemoveSelectedFailed =>
+      'Could not remove the selected cards. No custody data was changed.';
 
   @override
   String get missingCardDecisionTitle =>

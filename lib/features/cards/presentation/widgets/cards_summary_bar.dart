@@ -5,8 +5,8 @@ import 'package:smart_runner/core/theme/app_spacing.dart';
 import 'package:smart_runner/features/cards/presentation/cubit/cards_cubit.dart';
 import 'package:smart_runner/features/cards/presentation/cubit/cards_state.dart';
 
-/// Two counts read from the database: cards in custody and cards absent from
-/// the latest file. Nothing is derived or estimated.
+/// Database counts for cards in custody and the subset absent from the latest
+/// file. Nothing is derived or estimated in the presentation layer.
 class CardsSummaryBar extends StatelessWidget {
   const CardsSummaryBar({super.key});
 

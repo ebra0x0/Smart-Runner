@@ -3,7 +3,7 @@ import 'package:smart_runner/core/database/enums/database_enums.dart';
 /// Which custody statuses the list shows. Only statuses that the current
 /// import flow can actually produce are offered (see docs/CARDS_FEATURE.md).
 enum CustodyFilter {
-  /// In custody plus cards absent from the latest file (default).
+  /// All active custody cards, including those absent from the latest snapshot.
   active,
   inCustody,
   notInLatestFile,
@@ -41,7 +41,10 @@ class CardsQuery {
       CustodyStatus.inCustody,
       CustodyStatus.notInLatestFile,
     },
-    CustodyFilter.inCustody => {CustodyStatus.inCustody},
+    CustodyFilter.inCustody => {
+      CustodyStatus.inCustody,
+      CustodyStatus.notInLatestFile,
+    },
     CustodyFilter.notInLatestFile => {CustodyStatus.notInLatestFile},
   };
 

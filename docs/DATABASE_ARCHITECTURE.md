@@ -9,7 +9,7 @@ Rows are merged by `ZIP5`, after trimming surrounding whitespace and converting 
 The card state model remains split into separate dimensions:
 
 - official company status: imported raw fields only (`SorResult`, `CcResult`, `CcApp`)
-- custody status: `Cards.custodyStatus`
+- custody status: `Cards.custodyStatus`; snapshot absence is separate reconciliation metadata
 - local organisational state: deferred until screens need it
 - delivery attempts: `DeliveryAttempts`
 - closing/voucher state: `ClosingRecords`
@@ -62,11 +62,36 @@ Repeated import:
 - updates company-owned fields
 - preserves local fields: destination, local notes, local addresses, phones, appointments, attempts, closing and voucher records
 - reconciles manual cards with the same `ZIP5` by changing origin to `imported`
+- never clears existing company fields when the corresponding Excel cell is empty
+- never changes custody or official completion status for cards absent from the file
+- keeps the most recent batch in which each card was seen and records snapshot absence separately
+- preserves local notes and all linked local histories
+- reports all absent active runner-owned cards in each batch; removal is a separate explicit distributor action
+
+## Distributor settings
+
+The fixed distributor code is stored in the Drift `AppSettings` table. It is
+loaded through `AppSettingsRepository` and used automatically by every Excel
+import. It is independent of import batches and changing it never rewrites
+existing cards or custody records.
+Only `X01` through `X66`, generated from one centralized fixed-length list,
+are valid. Stored legacy values such as `X9` remain unconfigured and are never
+silently rewritten or normalized.
 
 Missing from latest file:
 
-- active in-custody cards absent from the latest valid file are marked `notInLatestFile`
-- they are never deleted or completed automatically
+- active cards absent from the latest valid file are flagged with
+  `Cards.isMissingFromLatestSnapshot`; `Cards.custodyStatus` remains unchanged
+- `Cards.lastImportBatchId` identifies the latest snapshot in which a card was seen,
+  and `ImportBatches.runnerCode` scopes reconciliation to the configured runner
+- the Cards screen projects the separate flag as `notInLatestFile` for review;
+  that label is not persisted as a custody transition
+- absent cards are never deleted or completed automatically
+
+Schema version 5 separates snapshot reconciliation from custody. The migration
+converts legacy `notInLatestFile` markers back to `inCustody`, preserves them in
+the new reconciliation flag, adds runner identity to import batches, and
+backfills last-seen batch references from source snapshots.
 
 ## Dates
 
@@ -90,8 +115,9 @@ comparison.
 The import transaction writes batch, rows and snapshots only after preview
 validation. Invalid rows are stored as issues only when the user explicitly
 allows them to be excluded. Existing cards retain locally owned fields and
-the first imported company address. Missing runner-owned cards receive
-`notInLatestFile`; no official lifecycle transition is applied.
+the first imported company address. Missing runner-owned cards retain their
+custody state and receive a separate snapshot-missing marker; no official
+lifecycle transition is applied.
 
 ## Task 6 local communication data
 

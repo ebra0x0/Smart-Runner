@@ -42,6 +42,7 @@ class ImportPreview {
     required this.distinctRunnerCodes,
     required this.runnerCode,
     required this.needsRunnerConfirmation,
+    this.requiresDistributorConfiguration = false,
   });
 
   final String fileName;
@@ -60,9 +61,11 @@ class ImportPreview {
   final List<String> distinctRunnerCodes;
   final String? runnerCode;
   final bool needsRunnerConfirmation;
+  final bool requiresDistributorConfiguration;
 
   bool get canCommit =>
       runnerCode != null &&
+      !requiresDistributorConfiguration &&
       !needsRunnerConfirmation &&
       ambiguousMappings
           .where(

@@ -7,6 +7,10 @@ import 'package:smart_runner/core/localization/generated/app_localizations_en.da
 import 'package:smart_runner/features/settings/presentation/cubit/app_preferences_cubit.dart';
 import 'package:smart_runner/features/settings/presentation/cubit/app_preferences_state.dart';
 import 'package:smart_runner/features/settings/presentation/pages/settings_page.dart';
+import 'package:drift/native.dart';
+import 'package:smart_runner/core/database/app_database.dart';
+import 'package:smart_runner/features/settings/data/drift_app_settings_repository.dart';
+import 'package:smart_runner/core/settings/distributor_codes.dart';
 
 import '../../helpers/test_helpers.dart';
 
@@ -15,6 +19,21 @@ void main() {
   final ar = AppLocalizationsAr();
 
   group('AppPreferencesCubit', () {
+    test('generates the exact 66 fixed-length distributor codes', () {
+      expect(distributorCodes, hasLength(66));
+      expect(distributorCodes.first, 'X01');
+      expect(distributorCodes[8], 'X09');
+      expect(distributorCodes[9], 'X10');
+      expect(distributorCodes.last, 'X66');
+      expect(distributorCodes.every((code) => code.length == 3), isTrue);
+    });
+
+    test('rejects all invalid fixed-length distributor formats', () {
+      for (final code in ['X1', 'X9', 'X001', 'x09', 'X00', 'X67']) {
+        expect(isValidDistributorCode(code), isFalse, reason: code);
+      }
+    });
+
     test('starts on system language and system theme', () {
       final cubit = AppPreferencesCubit();
       addTearDown(cubit.close);
@@ -46,6 +65,53 @@ void main() {
       expect(AppLanguage.arabic.locale, const Locale('ar'));
       expect(AppLanguage.english.locale, const Locale('en'));
     });
+
+    test('restores and updates the persisted distributor code', () async {
+      final database = AppDatabase(NativeDatabase.memory());
+      addTearDown(database.close);
+      final repository = DriftAppSettingsRepository(database: database);
+
+      await repository.saveDistributorCode('X25');
+      final restored = await DriftAppSettingsRepository(
+        database: database,
+      ).loadDistributorCode();
+      expect(restored, 'X25');
+
+      await repository.saveDistributorCode('X50');
+      expect(await repository.loadDistributorCode(), 'X50');
+    });
+
+    test('rejects invalid distributor codes', () async {
+      final database = AppDatabase(NativeDatabase.memory());
+      addTearDown(database.close);
+      final repository = DriftAppSettingsRepository(database: database);
+
+      expect(repository.normalizeDistributorCode(' X25 '), 'X25');
+      expect(repository.normalizeDistributorCode(''), isNull);
+      expect(repository.normalizeDistributorCode('bad code'), isNull);
+      expect(repository.normalizeDistributorCode('X1'), isNull);
+      expect(repository.normalizeDistributorCode('X9'), isNull);
+      expect(repository.normalizeDistributorCode('X001'), isNull);
+      expect(repository.normalizeDistributorCode('x09'), isNull);
+      expect(repository.normalizeDistributorCode('X00'), isNull);
+      expect(repository.normalizeDistributorCode('X67'), isNull);
+    });
+
+    test(
+      'old X9 storage remains unconfigured instead of being normalized',
+      () async {
+        final database = AppDatabase(NativeDatabase.memory());
+        addTearDown(database.close);
+        await database
+            .into(database.appSettings)
+            .insert(
+              AppSettingsCompanion.insert(key: 'distributor_code', value: 'X9'),
+            );
+        final repository = DriftAppSettingsRepository(database: database);
+
+        expect(await repository.loadDistributorCode(), isNull);
+      },
+    );
   });
 
   testWidgets('the settings page switches language and theme', (tester) async {

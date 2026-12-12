@@ -49,7 +49,7 @@ Expected business behaviour, not implementation. Labels: see [BUSINESS_OVERVIEW.
 | **Repeated import** | Never replace the local database. Merge per card by `ZIP5`. | CONFIRMED (S) |
 | **New card** | Add as an official-custody card with delivery destination "customer" (default). | CONFIRMED (S, R5) |
 | **Existing card** | Update company-owned fields; leave local fields untouched, including a bank-branch destination set manually. | CONFIRMED (S, R5) |
-| **Missing card** (known locally, absent from the daily file) | Shown differently. The distributor confirms its removal after the new file is pulled and custody is updated, and tells the app whether it was **delivered** or **returned**. If delivered, the app shows a page to fill in the delivered card's data (so it is stored for later), then the voucher question ("was the voucher handed over?"), so a delivered card with an outstanding voucher stays visible for handover. If returned, the return reason is chosen from the list. Never deleted silently or treated as completed. | CONFIRMED (S, R3, R4, R5). Permanent vs temporary: OQ-047. Fields of the data page: OQ-053 residual |
+| **Missing card** (known locally, absent from the daily file) | Reported as absent for that import only. The import does not delete it or change custody, delivered/returned, closing or voucher state. The distributor later confirms its removal and explicitly tells the app whether it was **delivered** or **returned**. If delivered, the app shows a page to fill in the delivered card's data (so it is stored for later), then the voucher question ("was the voucher handed over?"), so a delivered card with an outstanding voucher stays visible for handover. If returned, the return reason is chosen from the list. | CONFIRMED (S, R3, R4, R5). Permanent vs temporary: OQ-047. Fields of the data page: OQ-053 residual |
 | **Manually added card** | Added by the distributor for custody changes after the file was pulled. Marked as manually added; `Receiving` and `Final` cannot be entered; the distributor sets its start date. A later file with the same `ZIP5` is reconciled into one card; company values come from the file, local data is kept. | CONFIRMED (R3, R4). Other minimum fields: OQ-028 |
 | **Transferred card** | Card age (from `Receiving`) is not reset. `FirstDay` stays; `SorDate` reflects the latest transfer. | CONFIRMED (S, R2); handling of a changed `SorDate` PROPOSED |
 | **Changed company data** | New company values are stored. Previous value should stay retrievable. | Update CONFIRMED; history PROPOSED |
@@ -95,10 +95,19 @@ mapping explicitly. Duplicate mappings for `ZIP5` or `RUNNER` block import.
 Unknown columns remain available as raw/unknown data.
 
 The runner code is text, surrounding whitespace is trimmed, and leading zeros
-are preserved. Import matching uses exact equality. If one runner code is found
-and no runner is configured, the user must confirm it; for multiple runner codes
-the user must select/configure the correct code explicitly. No card from another
-runner enters the import or missing-record comparison.
+are preserved. The fixed runner/distributor code is stored once in application
+settings and imported automatically. It must exactly match `X01` through
+`X66`, with one centralized generated list used by settings, validation and
+filtering. Imports are blocked until it is configured;
+they never infer or prompt for it from the current file. Import matching uses
+exact equality. No card from another runner enters the import or
+missing-record comparison.
+
+Workbook parsing and validation run in a background isolate through Flutter's
+`compute` mechanism. File bytes are read asynchronously, parsing is not repeated
+before a previewed commit, and persistence remains in one Drift transaction.
+Changing worksheet selection invalidates the parsed preview cache and reparses
+the selected sheet together with its header mappings and distributor filtering.
 
 Supported date text is day-first: `DD/MM/YYYY`, `DD-MM-YYYY`, or `DD.MM.YYYY`.
 Excel date serial values and Excel date/datetime cells are also converted.
@@ -114,6 +123,7 @@ For database synchronization, only ZIP5-matched valid rows for the configured
 runner are created or updated. Existing company-address data is preserved;
 locally maintained notes, addresses, phones, appointments, attempts, closing
 and voucher data are not changed. Cards absent from the included snapshot are
-only marked `notInLatestFile` and no official delivered/returned/closed action
-is taken. Manual cards and cards owned by another runner are excluded from
-missing-record marking.
+flagged as missing from the latest snapshot without changing their custody or
+lifecycle state. The flag is cleared when the card appears again or is
+explicitly resolved; missing cards remain available for review. Manual cards
+and cards owned by another runner are excluded from missing-record marking.

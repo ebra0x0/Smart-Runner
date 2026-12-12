@@ -19,15 +19,27 @@ class AppPreferencesState {
   const AppPreferencesState({
     this.language = AppLanguage.system,
     this.themeMode = ThemeMode.system,
+    this.distributorCode,
+    this.distributorCodeLoading = false,
   });
 
   final AppLanguage language;
   final ThemeMode themeMode;
+  final String? distributorCode;
+  final bool distributorCodeLoading;
 
-  AppPreferencesState copyWith({AppLanguage? language, ThemeMode? themeMode}) {
+  AppPreferencesState copyWith({
+    AppLanguage? language,
+    ThemeMode? themeMode,
+    String? distributorCode,
+    bool? distributorCodeLoading,
+  }) {
     return AppPreferencesState(
       language: language ?? this.language,
       themeMode: themeMode ?? this.themeMode,
+      distributorCode: distributorCode ?? this.distributorCode,
+      distributorCodeLoading:
+          distributorCodeLoading ?? this.distributorCodeLoading,
     );
   }
 
@@ -36,8 +48,11 @@ class AppPreferencesState {
       identical(this, other) ||
       other is AppPreferencesState &&
           other.language == language &&
-          other.themeMode == themeMode;
+          other.themeMode == themeMode &&
+          other.distributorCode == distributorCode &&
+          other.distributorCodeLoading == distributorCodeLoading;
 
   @override
-  int get hashCode => Object.hash(language, themeMode);
+  int get hashCode =>
+      Object.hash(language, themeMode, distributorCode, distributorCodeLoading);
 }

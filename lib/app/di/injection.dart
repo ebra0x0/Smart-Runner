@@ -10,6 +10,8 @@ import 'package:smart_runner/features/cards/data/drift_cards_repository.dart';
 import 'package:smart_runner/features/cards/domain/repositories/cards_repository.dart';
 import 'package:smart_runner/features/excel_import/data/card_import_service.dart';
 import 'package:smart_runner/features/settings/presentation/cubit/app_preferences_cubit.dart';
+import 'package:smart_runner/features/settings/data/drift_app_settings_repository.dart';
+import 'package:smart_runner/features/settings/domain/repositories/app_settings_repository.dart';
 import 'package:smart_runner/features/follow_ups/data/drift_follow_ups_repository.dart';
 import 'package:smart_runner/features/follow_ups/domain/repositories/follow_ups_repository.dart';
 
@@ -45,9 +47,20 @@ void registerAppDependencies(GetIt getIt) {
         createImportService: () => getIt<CardImportService>(),
       ),
     )
-    ..registerFactory<AppPreferencesCubit>(AppPreferencesCubit.new)
+    ..registerLazySingleton<AppSettingsRepository>(
+      () => DriftAppSettingsRepository(database: getIt<AppDatabase>()),
+    )
+    ..registerFactory<AppPreferencesCubit>(
+      () => AppPreferencesCubit(
+        settingsRepository: getIt<AppSettingsRepository>(),
+      ),
+    )
     ..registerLazySingleton<CardImportService>(
-      () => CardImportService(database: getIt<AppDatabase>()),
+      () => CardImportService(
+        database: getIt<AppDatabase>(),
+        logger: getIt<AppLogger>(),
+        settingsRepository: getIt<AppSettingsRepository>(),
+      ),
     );
 }
 

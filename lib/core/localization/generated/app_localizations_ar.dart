@@ -68,6 +68,31 @@ class AppLocalizationsAr extends AppLocalizations {
       'هذه الاختيارات تسري حتى إغلاق التطبيق، وسيُضاف حفظها مع قاعدة البيانات المحلية.';
 
   @override
+  String get settingsDistributor => 'الموزع';
+
+  @override
+  String get distributorCode => 'كود الموزع';
+
+  @override
+  String get distributorCodeHint => 'أدخل كود الموزع الثابت';
+
+  @override
+  String get distributorNotConfigured => 'كود الموزع غير مضبوط';
+
+  @override
+  String get distributorCodeSaved => 'تم حفظ كود الموزع';
+
+  @override
+  String get distributorCodeInvalid => 'أدخل كود موزع صالحًا';
+
+  @override
+  String get distributorCodeRequired =>
+      'اضبط كود الموزع من الإعدادات قبل الاستيراد';
+
+  @override
+  String get save => 'حفظ';
+
+  @override
   String get notFoundTitle => 'الصفحة غير موجودة';
 
   @override
@@ -82,6 +107,16 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get importSelectFile => 'اختيار ملف إكسيل';
+
+  @override
+  String get importProcessingReading => 'جارٍ قراءة ملف الإكسيل...';
+
+  @override
+  String get importProcessingParsing =>
+      'جارٍ تحليل المصنف والتحقق من البيانات...';
+
+  @override
+  String get importProcessingSaving => 'جارٍ حفظ عملية الاستيراد...';
 
   @override
   String get importFile => 'الملف';
@@ -228,6 +263,42 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get cardsMissingHint =>
       'الكارت ده مش موجود في آخر ملف إكسيل. ده لا يعني إنه اتسلّم أو اترجّع.';
+
+  @override
+  String get cardsSelectAll => 'تحديد الكل';
+
+  @override
+  String get cardsDeselectAll => 'إلغاء تحديد الكل';
+
+  @override
+  String cardsSelectedCount(int count) {
+    return 'تم تحديد $count';
+  }
+
+  @override
+  String cardsSelectCard(String zip5) {
+    return 'تحديد الكارت $zip5';
+  }
+
+  @override
+  String get cardsRemoveSelected => 'إزالة المحدد من العهدة';
+
+  @override
+  String get cardsRemoveSelectedTitle => 'إزالة الكروت المحددة؟';
+
+  @override
+  String cardsRemoveSelectedConfirmation(int count) {
+    return 'إزالة $count كروت محددة من العهدة النشطة؟ لن تُحذف نهائيًا وستظل بياناتها المحلية محفوظة.';
+  }
+
+  @override
+  String cardsRemovedSelected(int count) {
+    return 'تمت إزالة $count كروت من العهدة النشطة.';
+  }
+
+  @override
+  String get cardsRemoveSelectedFailed =>
+      'تعذرت إزالة الكروت المحددة. لم تتغير بيانات العهدة.';
 
   @override
   String get missingCardDecisionTitle => 'عايز تعمل إيه للكارت ده؟';

@@ -112,7 +112,7 @@ void main() {
     test('filters combine with each other and with search', () async {
       expect(
         await zips(const CardsQuery(custodyFilter: CustodyFilter.inCustody)),
-        ['AA111', 'BB222'],
+        ['AA111', 'BB222', 'CC333'],
       );
       expect(
         await zips(
@@ -127,7 +127,7 @@ void main() {
             custodyFilter: CustodyFilter.inCustody,
           ),
         ),
-        isEmpty,
+        ['CC333'],
       );
     });
 
@@ -243,7 +243,7 @@ void main() {
 
     test('counts come from the database', () async {
       final counts = await repository.watchCounts().first;
-      expect(counts.inCustody, 2);
+      expect(counts.inCustody, 3);
       expect(counts.notInLatestFile, 1);
     });
 
@@ -357,17 +357,114 @@ void main() {
     );
   });
 
+  group('bulk reconciliation removal', () {
+    test(
+      'only changes selected eligible cards and preserves their records',
+      () async {
+        final missingId = await insertCard(
+          'AA111',
+          name: 'Missing',
+          status: CustodyStatus.notInLatestFile,
+        );
+        final snapshotMissingId = await insertCard('BB222', name: 'Snapshot');
+        await (db.update(
+          db.cards,
+        )..where((c) => c.id.equals(snapshotMissingId))).write(
+          const CardsCompanion(isMissingFromLatestSnapshot: Value(true)),
+        );
+        final activeId = await insertCard('CC333', name: 'Active');
+        await db
+            .into(db.cardPhones)
+            .insert(
+              CardPhonesCompanion.insert(
+                cardId: missingId,
+                phone: '0100',
+                source: PhoneSource.manual,
+              ),
+            );
+
+        final changed = await repository.removeMissingCardsFromCustody([
+          missingId,
+          snapshotMissingId,
+          activeId,
+          999,
+          missingId,
+        ]);
+
+        expect(changed, 2);
+        final removedRecords = await (db.select(
+          db.cards,
+        )..where((c) => c.id.isIn([missingId, snapshotMissingId]))).get();
+        expect(
+          removedRecords.map((record) => record.custodyStatus),
+          everyElement(CustodyStatus.removed),
+        );
+        expect(
+          removedRecords
+              .firstWhere((record) => record.id == snapshotMissingId)
+              .isMissingFromLatestSnapshot,
+          isFalse,
+        );
+        expect(
+          (await (db.select(
+            db.cards,
+          )..where((c) => c.id.equals(activeId))).getSingle()).custodyStatus,
+          CustodyStatus.inCustody,
+        );
+        expect(
+          (await (db.select(
+                db.cardPhones,
+              )..where((phone) => phone.cardId.equals(missingId))).getSingle())
+              .phone,
+          '0100',
+        );
+      },
+    );
+
+    test('a failed transaction leaves every selected card unchanged', () async {
+      final firstId = await insertCard(
+        'AA111',
+        status: CustodyStatus.notInLatestFile,
+      );
+      final secondId = await insertCard(
+        'BB222',
+        status: CustodyStatus.notInLatestFile,
+      );
+      await db.customStatement(
+        'CREATE TRIGGER reject_second_bulk_removal '
+        'BEFORE UPDATE OF custody_status ON cards '
+        'WHEN NEW.id = $secondId '
+        "BEGIN SELECT RAISE(ABORT, 'bulk removal rejected'); END",
+      );
+
+      await expectLater(
+        repository.removeMissingCardsFromCustody([firstId, secondId]),
+        throwsA(anything),
+      );
+
+      final statuses =
+          await (db.select(db.cards)
+                ..where((c) => c.id.isIn([firstId, secondId])))
+              .map((card) => card.custodyStatus)
+              .get();
+      expect(statuses, everyElement(CustodyStatus.notInLatestFile));
+    });
+  });
+
   group('after Excel imports', () {
     test('notes survive re-imports and a missing card stays visible', () async {
-      final importer = CardImportService(database: db);
-      const header = ['ZIP5', 'NAME', 'ADDRESS', 'SorResult'];
+      final importer = CardImportService(
+        database: db,
+        currentRunnerCode: 'X25',
+      );
+      const header = ['ZIP5', 'RUNNER', 'NAME', 'ADDRESS', 'SorResult'];
 
       await importer.importFile(
         fileName: 'day1.xlsx',
         bytes: workbookBytes([
           header,
-          ['AA111', 'Ahmed', 'Street 1', 'Under Delivery'],
-          ['BB222', 'Mona', 'Street 2', 'Under Delivery'],
+          ['AA111', 'X25', 'Ahmed', 'Street 1', 'Under Delivery'],
+          ['BB222', 'X25', 'Mona', 'Street 2', 'Under Delivery'],
         ]),
       );
       final first = (await repository.watchCards(const CardsQuery()).first)
@@ -378,8 +475,8 @@ void main() {
         fileName: 'day2.xlsx',
         bytes: workbookBytes([
           header,
-          ['AA111', 'Ahmed R.', 'Street 1', 'Under Delivery'],
-          ['CC333', 'Karim', 'Street 3', 'Under Delivery'],
+          ['AA111', 'X25', 'Ahmed R.', 'Street 1', 'Under Delivery'],
+          ['CC333', 'X25', 'Karim', 'Street 3', 'Under Delivery'],
         ]),
       );
 
