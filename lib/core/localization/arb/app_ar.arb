@@ -68,6 +68,7 @@
   "custodyDelivered": "تم التسليم",
   "destinationCustomer": "العميل",
   "destinationBankBranch": "فرع البنك",
+  "cardsMoreFilters": "فلاتر إضافية",
   "cardsResetFilters": "إعادة ضبط",
   "cardsFilterHasFollowUp": "له متابعة",
   "cardsFilterOverdue": "متأخرة",

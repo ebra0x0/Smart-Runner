@@ -71,6 +71,7 @@
   "custodyDelivered": "Delivered",
   "destinationCustomer": "Customer",
   "destinationBankBranch": "Bank branch",
+  "cardsMoreFilters": "More filters",
   "cardsResetFilters": "Reset",
   "cardsFilterHasFollowUp": "Has follow-up",
   "cardsFilterOverdue": "Overdue",

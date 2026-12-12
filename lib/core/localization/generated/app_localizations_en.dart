@@ -217,6 +217,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get destinationBankBranch => 'Bank branch';
 
   @override
+  String get cardsMoreFilters => 'More filters';
+
+  @override
   String get cardsResetFilters => 'Reset';
 
   @override

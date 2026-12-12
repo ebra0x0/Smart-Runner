@@ -77,6 +77,50 @@ void main() {
     );
   });
 
+  testWidgets(
+    'keeps cards lazy in one scroll and preserves position on selection',
+    (tester) async {
+      final repo = FakeCardsRepository(
+        cards: List.generate(
+          12,
+          (index) => buildSummary(
+            id: index + 1,
+            zip5: 'AA${index.toString().padLeft(3, '0')}',
+            customerName: 'Customer $index',
+            custodyStatus: CustodyStatus.notInLatestFile,
+          ),
+        ),
+      );
+      await openCards(tester, repo);
+
+      expect(find.byType(CustomScrollView), findsOneWidget);
+      expect(find.byType(ListView), findsNothing);
+      expect(find.byType(CardListItem).evaluate().length, lessThan(12));
+
+      final verticalScroll = find.byType(Scrollable).first;
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -400));
+      await tester.pumpAndSettle();
+      expect(
+        tester.state<ScrollableState>(verticalScroll).position.pixels,
+        greaterThan(0),
+      );
+
+      final checkbox = find.byType(Checkbox).first;
+      await tester.ensureVisible(checkbox);
+      await tester.pumpAndSettle();
+      final scrollOffset = tester
+          .state<ScrollableState>(verticalScroll)
+          .position
+          .pixels;
+      await tester.tap(checkbox);
+      await tester.pumpAndSettle();
+      expect(
+        tester.state<ScrollableState>(verticalScroll).position.pixels,
+        scrollOffset,
+      );
+    },
+  );
+
   testWidgets('shows the loading state', (tester) async {
     final repo = FakeCardsRepository()..neverEmits = true;
     useNarrowScreen(tester);
@@ -126,9 +170,12 @@ void main() {
     final repo = twoCards();
     await openCards(tester, repo);
 
-    await tester.tap(
-      find.widgetWithText(ChoiceChip, en.custodyNotInLatestFile),
+    final missingFilter = find.widgetWithText(
+      ChoiceChip,
+      en.custodyNotInLatestFile,
     );
+    await tester.ensureVisible(missingFilter);
+    await tester.tap(missingFilter);
     await tester.pumpAndSettle();
     expect(repo.queries.last.custodyFilter, CustodyFilter.notInLatestFile);
     expect(find.byType(CardListItem), findsOneWidget);
@@ -145,6 +192,16 @@ void main() {
     await openCards(tester, reconciliationCards(), largeListViewport: true);
 
     expect(find.byType(Checkbox), findsNWidgets(2));
+    expect(find.text(en.cardsSelectAll), findsNothing);
+    await tester.tap(
+      find.descendant(
+        of: find.byType(CardListItem).first,
+        matching: find.byType(Checkbox),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(en.cardsSelectedCount(1)), findsOneWidget);
+
     expect(
       find.descendant(
         of: find.ancestor(
@@ -157,11 +214,14 @@ void main() {
     );
     expect(
       tester
-          .widget<FilledButton>(
-            find.widgetWithText(FilledButton, en.cardsRemoveSelected),
+          .widget<IconButton>(
+            find.ancestor(
+              of: find.byTooltip(en.cardsRemoveSelected),
+              matching: find.byType(IconButton),
+            ),
           )
           .onPressed,
-      isNull,
+      isNotNull,
     );
 
     await tester.tap(find.text(en.cardsSelectAll));
@@ -200,15 +260,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text(en.cardsDeselectAll));
     await tester.pumpAndSettle();
-    expect(find.text(en.cardsSelectedCount(0)), findsOneWidget);
-    expect(
-      tester
-          .widget<FilledButton>(
-            find.widgetWithText(FilledButton, en.cardsRemoveSelected),
-          )
-          .onPressed,
-      isNull,
-    );
+    expect(find.text(en.cardsSelectedCount(0)), findsNothing);
+    expect(find.text(en.cardsSelectAll), findsNothing);
   });
 
   testWidgets('selecting a checkbox does not open card details', (
@@ -244,7 +297,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
 
-    expect(find.text(en.cardsSelectedCount(0)), findsOneWidget);
+    expect(find.text(en.cardsSelectedCount(0)), findsNothing);
     expect(
       tester
           .widget<Checkbox>(
@@ -263,9 +316,16 @@ void main() {
   ) async {
     final repo = reconciliationCards();
     await openCards(tester, repo);
+    await tester.tap(
+      find.descendant(
+        of: find.byType(CardListItem).first,
+        matching: find.byType(Checkbox),
+      ),
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.text(en.cardsSelectAll));
     await tester.pumpAndSettle();
-    await tester.tap(find.text(en.cardsRemoveSelected));
+    await tester.tap(find.byTooltip(en.cardsRemoveSelected));
     await tester.pumpAndSettle();
 
     expect(find.text(en.cardsRemoveSelectedConfirmation(2)), findsOneWidget);
@@ -278,7 +338,7 @@ void main() {
 
     expect(repo.removedMissingCards, [1, 2]);
     expect(find.text(en.cardsRemovedSelected(2)), findsOneWidget);
-    expect(find.text(en.cardsSelectedCount(0)), findsOneWidget);
+    expect(find.text(en.cardsSelectedCount(0)), findsNothing);
   });
 
   testWidgets('bulk removal failure keeps the selection and reports failure', (
@@ -286,9 +346,16 @@ void main() {
   ) async {
     final repo = reconciliationCards()..failRemovingCards = true;
     await openCards(tester, repo);
+    await tester.tap(
+      find.descendant(
+        of: find.byType(CardListItem).first,
+        matching: find.byType(Checkbox),
+      ),
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.text(en.cardsSelectAll));
     await tester.pumpAndSettle();
-    await tester.tap(find.text(en.cardsRemoveSelected));
+    await tester.tap(find.byTooltip(en.cardsRemoveSelected));
     await tester.pumpAndSettle();
     await tester.tap(
       find.widgetWithText(FilledButton, en.cardsRemoveSelected).last,
@@ -333,9 +400,13 @@ void main() {
     expect(find.textContaining(en.cardsFollowUpOverdue), findsOneWidget);
     expect(find.textContaining(en.cardsFollowUpToday), findsOneWidget);
 
+    await tester.tap(find.byTooltip(en.cardsMoreFilters));
+    await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(ChoiceChip, en.cardsFilterOverdue));
     await tester.pumpAndSettle();
     expect(repo.queries.last.followUpFilter, CardFollowUpFilter.overdue);
+    await tester.tap(find.byIcon(Icons.close));
+    await tester.pumpAndSettle();
     expect(find.text('Ahmed Ali'), findsOneWidget);
     expect(find.text('Mona Samir'), findsNothing);
 

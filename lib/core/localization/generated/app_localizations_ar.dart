@@ -218,6 +218,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get destinationBankBranch => 'فرع البنك';
 
   @override
+  String get cardsMoreFilters => 'فلاتر إضافية';
+
+  @override
   String get cardsResetFilters => 'إعادة ضبط';
 
   @override

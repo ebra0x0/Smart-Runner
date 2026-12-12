@@ -20,26 +20,38 @@ class CardsSummaryBar extends StatelessWidget {
         return Padding(
           padding: const EdgeInsets.fromLTRB(
             AppSpacing.md,
-            AppSpacing.md,
-            AppSpacing.md,
             AppSpacing.sm,
+            AppSpacing.md,
+            AppSpacing.xs,
           ),
-          child: Row(
-            children: [
-              Expanded(
-                child: _CountTile(
-                  label: l10n.cardsSummaryInCustody,
-                  value: counts?.inCustody,
-                ),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.sm,
+                vertical: AppSpacing.xs,
               ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: _CountTile(
-                  label: l10n.cardsSummaryMissing,
-                  value: counts?.notInLatestFile,
-                ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: _CountItem(
+                      label: l10n.cardsSummaryInCustody,
+                      value: counts?.inCustody,
+                    ),
+                  ),
+                  const SizedBox(height: 32, child: VerticalDivider(width: 1)),
+                  Expanded(
+                    child: _CountItem(
+                      label: l10n.cardsSummaryMissing,
+                      value: counts?.notInLatestFile,
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         );
       },
@@ -47,8 +59,8 @@ class CardsSummaryBar extends StatelessWidget {
   }
 }
 
-class _CountTile extends StatelessWidget {
-  const _CountTile({required this.label, required this.value});
+class _CountItem extends StatelessWidget {
+  const _CountItem({required this.label, required this.value});
 
   final String label;
   final int? value;
@@ -59,25 +71,25 @@ class _CountTile extends StatelessWidget {
     return Semantics(
       label: '$label: ${value ?? ''}',
       excludeSemantics: true,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: theme.colorScheme.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.md),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(value?.toString() ?? '—', style: theme.textTheme.titleLarge),
-              Text(
-                label,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodySmall,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              value?.toString() ?? '—',
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.bold,
               ),
-            ],
-          ),
+            ),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.labelSmall,
+            ),
+          ],
         ),
       ),
     );

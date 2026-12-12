@@ -178,70 +178,68 @@ class _CardsViewState extends State<_CardsView> {
       alignment: Alignment.topCenter,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 720),
-        child: Column(
-          children: [
-            const CardsSummaryBar(),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.md,
-                0,
-                AppSpacing.md,
-                AppSpacing.sm,
-              ),
-              child: TextField(
-                controller: _searchController,
-                textInputAction: TextInputAction.search,
-                onChanged: context.read<CardsCubit>().setSearchText,
-                decoration: InputDecoration(
-                  hintText: l10n.cardsSearchHint,
-                  prefixIcon: const Icon(Icons.search),
-                  suffixIcon: ValueListenableBuilder<TextEditingValue>(
-                    valueListenable: _searchController,
-                    builder: (context, value, _) => value.text.isEmpty
-                        ? const SizedBox.shrink()
-                        : IconButton(
-                            icon: const Icon(Icons.clear),
-                            onPressed: () {
-                              _searchController.clear();
-                              context.read<CardsCubit>().setSearchText('');
-                            },
-                          ),
+        child: BlocListener<CardsCubit, CardsState>(
+          listenWhen: (previous, current) =>
+              previous.query != current.query ||
+              !identical(previous.cards, current.cards),
+          listener: _syncSelection,
+          child: CustomScrollView(
+            controller: _scrollController,
+            slivers: [
+              const SliverToBoxAdapter(child: CardsSummaryBar()),
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.md,
+                    0,
+                    AppSpacing.md,
+                    AppSpacing.xs,
                   ),
-                  border: const OutlineInputBorder(),
-                  isDense: true,
+                  child: TextField(
+                    controller: _searchController,
+                    textInputAction: TextInputAction.search,
+                    onChanged: context.read<CardsCubit>().setSearchText,
+                    decoration: InputDecoration(
+                      hintText: l10n.cardsSearchHint,
+                      prefixIcon: const Icon(Icons.search),
+                      suffixIcon: ValueListenableBuilder<TextEditingValue>(
+                        valueListenable: _searchController,
+                        builder: (context, value, _) => value.text.isEmpty
+                            ? const SizedBox.shrink()
+                            : IconButton(
+                                icon: const Icon(Icons.clear),
+                                onPressed: () {
+                                  _searchController.clear();
+                                  context.read<CardsCubit>().setSearchText('');
+                                },
+                              ),
+                      ),
+                      border: const OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                  ),
                 ),
               ),
-            ),
-            CardsFilterBar(onReset: _reset),
-            const SizedBox(height: AppSpacing.sm),
-            Expanded(
-              child: BlocListener<CardsCubit, CardsState>(
-                listenWhen: (previous, current) =>
-                    previous.query != current.query ||
-                    !identical(previous.cards, current.cards),
-                listener: _syncSelection,
-                child: _CardsBody(
-                  controller: _scrollController,
-                  onOpenCard: widget.onOpenCard,
-                  onReset: _reset,
-                  selectedCardIds: _selectedCardIds,
-                  isRemovingSelected: _isRemovingSelected,
-                  onToggleSelection: _toggleSelection,
-                  onToggleSelectAll: _toggleSelectAll,
-                  onRemoveSelected: _removeSelectedCards,
-                ),
+              SliverToBoxAdapter(child: CardsFilterBar(onReset: _reset)),
+              _CardsSlivers(
+                onOpenCard: widget.onOpenCard,
+                onReset: _reset,
+                selectedCardIds: _selectedCardIds,
+                isRemovingSelected: _isRemovingSelected,
+                onToggleSelection: _toggleSelection,
+                onToggleSelectAll: _toggleSelectAll,
+                onRemoveSelected: _removeSelectedCards,
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-class _CardsBody extends StatelessWidget {
-  const _CardsBody({
-    required this.controller,
+class _CardsSlivers extends StatelessWidget {
+  const _CardsSlivers({
     required this.onOpenCard,
     required this.onReset,
     required this.selectedCardIds,
@@ -251,7 +249,6 @@ class _CardsBody extends StatelessWidget {
     required this.onRemoveSelected,
   });
 
-  final ScrollController controller;
   final ValueChanged<int> onOpenCard;
   final VoidCallback onReset;
   final Set<int> selectedCardIds;
@@ -272,33 +269,42 @@ class _CardsBody extends StatelessWidget {
       builder: (context, state) {
         switch (state.status) {
           case CardsStatus.loading:
-            return const Center(child: CircularProgressIndicator());
+            return const SliverFillRemaining(
+              hasScrollBody: false,
+              child: Center(child: CircularProgressIndicator()),
+            );
           case CardsStatus.failure:
-            return _Message(
-              icon: Icons.error_outline,
-              title: l10n.errorUnexpected,
-              action: FilledButton.tonal(
-                onPressed: context.read<CardsCubit>().retry,
-                child: Text(l10n.cardsRetry),
+            return SliverFillRemaining(
+              hasScrollBody: false,
+              child: _Message(
+                icon: Icons.error_outline,
+                title: l10n.errorUnexpected,
+                action: FilledButton.tonal(
+                  onPressed: context.read<CardsCubit>().retry,
+                  child: Text(l10n.cardsRetry),
+                ),
               ),
             );
           case CardsStatus.success:
             if (state.cards.isEmpty) {
-              return state.query.hasActiveCriteria
-                  ? _Message(
-                      icon: Icons.search_off_outlined,
-                      title: l10n.cardsNoResultsTitle,
-                      description: l10n.cardsNoResultsDescription,
-                      action: TextButton(
-                        onPressed: onReset,
-                        child: Text(l10n.cardsResetFilters),
+              return SliverFillRemaining(
+                hasScrollBody: false,
+                child: state.query.hasActiveCriteria
+                    ? _Message(
+                        icon: Icons.search_off_outlined,
+                        title: l10n.cardsNoResultsTitle,
+                        description: l10n.cardsNoResultsDescription,
+                        action: TextButton(
+                          onPressed: onReset,
+                          child: Text(l10n.cardsResetFilters),
+                        ),
+                      )
+                    : _Message(
+                        icon: Icons.credit_card_off_outlined,
+                        title: l10n.cardsEmptyTitle,
+                        description: l10n.cardsEmptyDescription,
                       ),
-                    )
-                  : _Message(
-                      icon: Icons.credit_card_off_outlined,
-                      title: l10n.cardsEmptyTitle,
-                      description: l10n.cardsEmptyDescription,
-                    );
+              );
             }
             final eligibleCards = state.cards
                 .where(
@@ -312,40 +318,39 @@ class _CardsBody extends StatelessWidget {
             final selectedCount = selectedCardIds
                 .intersection(eligibleIds)
                 .length;
-            return Column(
-              children: [
-                if (eligibleCards.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.md,
-                    ),
-                    child: Column(
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                l10n.cardsSelectedCount(selectedCount),
-                                style: Theme.of(context).textTheme.titleSmall
-                                    ?.copyWith(fontWeight: FontWeight.bold),
-                              ),
+            return SliverMainAxisGroup(
+              slivers: [
+                if (selectedCount > 0)
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.md,
+                        vertical: AppSpacing.xs,
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              l10n.cardsSelectedCount(selectedCount),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.titleSmall
+                                  ?.copyWith(fontWeight: FontWeight.bold),
                             ),
-                            TextButton(
-                              onPressed: isRemovingSelected
-                                  ? null
-                                  : () => onToggleSelectAll(eligibleCards),
-                              child: Text(
-                                allEligibleSelected
-                                    ? l10n.cardsDeselectAll
-                                    : l10n.cardsSelectAll,
-                              ),
+                          ),
+                          TextButton(
+                            onPressed: isRemovingSelected
+                                ? null
+                                : () => onToggleSelectAll(eligibleCards),
+                            child: Text(
+                              allEligibleSelected
+                                  ? l10n.cardsDeselectAll
+                                  : l10n.cardsSelectAll,
                             ),
-                          ],
-                        ),
-                        SizedBox(
-                          width: double.infinity,
-                          child: FilledButton.icon(
-                            onPressed: selectedCount == 0 || isRemovingSelected
+                          ),
+                          IconButton(
+                            tooltip: l10n.cardsRemoveSelected,
+                            onPressed: isRemovingSelected
                                 ? null
                                 : onRemoveSelected,
                             icon: isRemovingSelected
@@ -357,40 +362,41 @@ class _CardsBody extends StatelessWidget {
                                     ),
                                   )
                                 : const Icon(Icons.remove_circle_outline),
-                            label: Text(l10n.cardsRemoveSelected),
                           ),
-                        ),
-                        const SizedBox(height: AppSpacing.sm),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
-                Expanded(
-                  child: ListView.builder(
-                    controller: controller,
-                    padding: const EdgeInsets.only(bottom: AppSpacing.lg),
-                    itemCount:
-                        state.cards.length + (state.isLoadingMore ? 1 : 0),
-                    itemBuilder: (context, index) {
-                      if (index >= state.cards.length) {
-                        return const Padding(
-                          padding: EdgeInsets.all(AppSpacing.md),
-                          child: Center(child: CircularProgressIndicator()),
+                SliverPadding(
+                  padding: const EdgeInsets.only(bottom: AppSpacing.lg),
+                  sliver: SliverList(
+                    delegate: SliverChildBuilderDelegate(
+                      (context, index) {
+                        if (index >= state.cards.length) {
+                          return const Padding(
+                            padding: EdgeInsets.all(AppSpacing.md),
+                            child: Center(child: CircularProgressIndicator()),
+                          );
+                        }
+                        final card = state.cards[index];
+                        final isSelectable =
+                            card.custodyStatus == CustodyStatus.notInLatestFile;
+                        return CardListItem(
+                          key: ValueKey(card.id),
+                          card: card,
+                          onTap: () => onOpenCard(card.id),
+                          isSelectable: isSelectable,
+                          isSelected: selectedCardIds.contains(card.id),
+                          onSelectionChanged:
+                              isSelectable && !isRemovingSelected
+                              ? (selected) =>
+                                    onToggleSelection(card.id, selected)
+                              : null,
                         );
-                      }
-                      final card = state.cards[index];
-                      final isSelectable =
-                          card.custodyStatus == CustodyStatus.notInLatestFile;
-                      return CardListItem(
-                        key: ValueKey(card.id),
-                        card: card,
-                        onTap: () => onOpenCard(card.id),
-                        isSelectable: isSelectable,
-                        isSelected: selectedCardIds.contains(card.id),
-                        onSelectionChanged: isSelectable && !isRemovingSelected
-                            ? (selected) => onToggleSelection(card.id, selected)
-                            : null,
-                      );
-                    },
+                      },
+                      childCount:
+                          state.cards.length + (state.isLoadingMore ? 1 : 0),
+                    ),
                   ),
                 ),
               ],
@@ -417,39 +423,32 @@ class _Message extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return LayoutBuilder(
-      builder: (context, constraints) => SingleChildScrollView(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: constraints.maxHeight),
-          child: Center(
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.lg),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(icon, size: 56, color: theme.colorScheme.primary),
-                  const SizedBox(height: AppSpacing.md),
-                  Text(
-                    title,
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.titleMedium,
-                  ),
-                  if (description != null) ...[
-                    const SizedBox(height: AppSpacing.sm),
-                    Text(
-                      description!,
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.bodyMedium,
-                    ),
-                  ],
-                  if (action != null) ...[
-                    const SizedBox(height: AppSpacing.md),
-                    action!,
-                  ],
-                ],
-              ),
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 56, color: theme.colorScheme.primary),
+            const SizedBox(height: AppSpacing.md),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.titleMedium,
             ),
-          ),
+            if (description != null) ...[
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                description!,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodyMedium,
+              ),
+            ],
+            if (action != null) ...[
+              const SizedBox(height: AppSpacing.md),
+              action!,
+            ],
+          ],
         ),
       ),
     );

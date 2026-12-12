@@ -25,79 +25,174 @@ class CardsFilterBar extends StatelessWidget {
           p.query.hasActiveCriteria != c.query.hasActiveCriteria,
       builder: (context, state) {
         final query = state.query;
+        final hasAdditionalFilters =
+            query.destination != null ||
+            query.followUpFilter != CardFollowUpFilter.all;
         Widget custodyChip(CustodyFilter filter, String label) => ChoiceChip(
+          visualDensity: VisualDensity.compact,
           label: Text(label),
           selected: query.custodyFilter == filter,
           onSelected: (_) => cubit.setCustodyFilter(filter),
         );
-        Widget destinationChip(DeliveryDestination d, String label) =>
-            FilterChip(
-              label: Text(label),
-              selected: query.destination == d,
-              onSelected: (_) => cubit.toggleDestination(d),
-            );
-        Widget followUpChip(CardFollowUpFilter filter, String label) =>
-            ChoiceChip(
-              label: Text(label),
-              selected: query.followUpFilter == filter,
-              onSelected: (_) => cubit.setFollowUpFilter(filter),
-            );
+
         return Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
+          child: Row(
             children: [
-              Wrap(
-                spacing: AppSpacing.sm,
-                runSpacing: AppSpacing.xs,
-                children: [
-                  custodyChip(CustodyFilter.active, l10n.filterAll),
-                  custodyChip(CustodyFilter.inCustody, l10n.custodyInCustody),
-                  custodyChip(
-                    CustodyFilter.notInLatestFile,
-                    l10n.custodyNotInLatestFile,
+              Expanded(
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      custodyChip(CustodyFilter.active, l10n.filterAll),
+                      const SizedBox(width: AppSpacing.xs),
+                      custodyChip(
+                        CustodyFilter.inCustody,
+                        l10n.custodyInCustody,
+                      ),
+                      const SizedBox(width: AppSpacing.xs),
+                      custodyChip(
+                        CustodyFilter.notInLatestFile,
+                        l10n.custodyNotInLatestFile,
+                      ),
+                    ],
                   ),
-                  destinationChip(
-                    DeliveryDestination.customer,
-                    l10n.destinationCustomer,
-                  ),
-                  destinationChip(
-                    DeliveryDestination.bankBranch,
-                    l10n.destinationBankBranch,
-                  ),
-                ],
+                ),
               ),
-              const SizedBox(height: AppSpacing.xs),
-              Wrap(
-                spacing: AppSpacing.sm,
-                runSpacing: AppSpacing.xs,
-                children: [
-                  followUpChip(CardFollowUpFilter.all, l10n.filterAll),
-                  followUpChip(
-                    CardFollowUpFilter.hasPending,
-                    l10n.cardsFilterHasFollowUp,
-                  ),
-                  followUpChip(
-                    CardFollowUpFilter.overdue,
-                    l10n.cardsFilterOverdue,
-                  ),
-                  followUpChip(
-                    CardFollowUpFilter.dueToday,
-                    l10n.cardsFilterDueToday,
-                  ),
-                  if (query.hasActiveCriteria)
-                    TextButton.icon(
-                      onPressed: onReset,
-                      icon: const Icon(Icons.filter_alt_off_outlined),
-                      label: Text(l10n.cardsResetFilters),
-                    ),
-                ],
+              IconButton(
+                tooltip: l10n.cardsMoreFilters,
+                color: hasAdditionalFilters
+                    ? Theme.of(context).colorScheme.primary
+                    : null,
+                onPressed: () => _showAdditionalFilters(context),
+                icon: const Icon(Icons.filter_list),
               ),
+              if (query.hasActiveCriteria)
+                TextButton(
+                  onPressed: onReset,
+                  child: Text(l10n.cardsResetFilters),
+                ),
             ],
           ),
         );
       },
+    );
+  }
+
+  void _showAdditionalFilters(BuildContext context) {
+    final l10n = context.l10n;
+    final cubit = context.read<CardsCubit>();
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetContext) => BlocProvider.value(
+        value: cubit,
+        child: BlocBuilder<CardsCubit, CardsState>(
+          builder: (sheetContext, state) {
+            final query = state.query;
+            return SafeArea(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            l10n.cardsMoreFilters,
+                            style: Theme.of(sheetContext).textTheme.titleMedium,
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: MaterialLocalizations.of(
+                            sheetContext,
+                          ).closeButtonTooltip,
+                          onPressed: () => Navigator.of(sheetContext).pop(),
+                          icon: const Icon(Icons.close),
+                        ),
+                      ],
+                    ),
+                    Wrap(
+                      spacing: AppSpacing.sm,
+                      runSpacing: AppSpacing.xs,
+                      children: [
+                        FilterChip(
+                          visualDensity: VisualDensity.compact,
+                          label: Text(l10n.destinationCustomer),
+                          selected:
+                              query.destination == DeliveryDestination.customer,
+                          onSelected: (_) => cubit.toggleDestination(
+                            DeliveryDestination.customer,
+                          ),
+                        ),
+                        FilterChip(
+                          visualDensity: VisualDensity.compact,
+                          label: Text(l10n.destinationBankBranch),
+                          selected:
+                              query.destination ==
+                              DeliveryDestination.bankBranch,
+                          onSelected: (_) => cubit.toggleDestination(
+                            DeliveryDestination.bankBranch,
+                          ),
+                        ),
+                        ChoiceChip(
+                          visualDensity: VisualDensity.compact,
+                          label: Text(l10n.filterAll),
+                          selected:
+                              query.followUpFilter == CardFollowUpFilter.all,
+                          onSelected: (_) =>
+                              cubit.setFollowUpFilter(CardFollowUpFilter.all),
+                        ),
+                        ChoiceChip(
+                          visualDensity: VisualDensity.compact,
+                          label: Text(l10n.cardsFilterHasFollowUp),
+                          selected:
+                              query.followUpFilter ==
+                              CardFollowUpFilter.hasPending,
+                          onSelected: (_) => cubit.setFollowUpFilter(
+                            CardFollowUpFilter.hasPending,
+                          ),
+                        ),
+                        ChoiceChip(
+                          visualDensity: VisualDensity.compact,
+                          label: Text(l10n.cardsFilterOverdue),
+                          selected:
+                              query.followUpFilter ==
+                              CardFollowUpFilter.overdue,
+                          onSelected: (_) => cubit.setFollowUpFilter(
+                            CardFollowUpFilter.overdue,
+                          ),
+                        ),
+                        ChoiceChip(
+                          visualDensity: VisualDensity.compact,
+                          label: Text(l10n.cardsFilterDueToday),
+                          selected:
+                              query.followUpFilter ==
+                              CardFollowUpFilter.dueToday,
+                          onSelected: (_) => cubit.setFollowUpFilter(
+                            CardFollowUpFilter.dueToday,
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (query.hasActiveCriteria)
+                      Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: TextButton.icon(
+                          onPressed: onReset,
+                          icon: const Icon(Icons.filter_alt_off_outlined),
+                          label: Text(l10n.cardsResetFilters),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      ),
     );
   }
 }

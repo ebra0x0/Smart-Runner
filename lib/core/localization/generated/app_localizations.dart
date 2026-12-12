@@ -503,6 +503,12 @@ abstract class AppLocalizations {
   /// **'Bank branch'**
   String get destinationBankBranch;
 
+  /// No description provided for @cardsMoreFilters.
+  ///
+  /// In en, this message translates to:
+  /// **'More filters'**
+  String get cardsMoreFilters;
+
   /// No description provided for @cardsResetFilters.
   ///
   /// In en, this message translates to:
