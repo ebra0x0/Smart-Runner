@@ -25,6 +25,7 @@ ImportParseResult Function() _parseSheetJob(
   String sheetName,
   int? headerRowNumber,
   Map<int, String?>? manualMappings,
+  String? scopedRunner,
 ) {
   return () => parseDecodedTable(
     workbook: workbook,
@@ -32,6 +33,7 @@ ImportParseResult Function() _parseSheetJob(
     headerRowNumber: headerRowNumber,
     manualMappings: manualMappings,
     markDuplicates: false,
+    scopedRunner: scopedRunner,
   );
 }
 
@@ -90,6 +92,15 @@ class CardImportService implements CardImportRepository {
   final Map<String, ImportParseResult> _parsedCache =
       <String, ImportParseResult>{};
 
+  bool _workbookMatches(Uint8List bytes, String fileName) {
+    if (fileName != _cachedFileName || _cachedBytes == null) return false;
+    if (_cachedBytes!.length != bytes.length) return false;
+    for (var index = 0; index < bytes.length; index++) {
+      if (_cachedBytes![index] != bytes[index]) return false;
+    }
+    return true;
+  }
+
   Future<void> _resolveConfiguredRunner() async {
     if (_settingsRepository == null) return;
     final configured = await _settingsRepository.loadDistributorCode();
@@ -137,8 +148,14 @@ class CardImportService implements CardImportRepository {
     required String fileName,
   }) async {
     await _resolveConfiguredRunner();
+    if (_decoded != null && _workbookMatches(bytes, fileName)) {
+      return WorkbookInfo(
+        availableSheets: _decoded!.sheetNames,
+        defaultSheetName: _decoded!.defaultSheetName,
+      );
+    }
     final decoded = await _runner(_decodeWorkbookJob(bytes, fileName));
-    _cachedBytes = bytes;
+    _cachedBytes = Uint8List.fromList(bytes);
     _cachedFileName = fileName;
     _decoded = decoded;
     _selectedSheetNames
@@ -185,6 +202,7 @@ class CardImportService implements CardImportRepository {
 
   void setHeaderRow(String sheetName, int? rowNumber) {
     _headerOverrides[sheetName] = rowNumber;
+    _manualMappings.remove(sheetName);
   }
 
   String _parseCacheKey(String sheetName) {
@@ -193,7 +211,7 @@ class CardImportService implements CardImportRepository {
     final entries = <MapEntry<int, String?>>[
       if (mappings != null) ...mappings.entries,
     ]..sort((a, b) => a.key.compareTo(b.key));
-    return '$sheetName|${override ?? ''}|${entries.map((entry) => '${entry.key}:${entry.value ?? ''}').join('|')}';
+    return '$sheetName|${override ?? ''}|$_currentRunnerCode|${entries.map((entry) => '${entry.key}:${entry.value ?? ''}').join('|')}';
   }
 
   Future<ImportParseResult> _parseSheet(String sheetName) async {
@@ -204,10 +222,57 @@ class CardImportService implements CardImportRepository {
     final mappings = _manualMappings[sheetName];
     final override = _headerOverrides[sheetName];
     final parsed = await _runner(
-      _parseSheetJob(workbook, sheetName, override, mappings),
+      _parseSheetJob(
+        workbook,
+        sheetName,
+        override,
+        mappings,
+        _currentRunnerCode,
+      ),
     );
     _parsedCache[key] = parsed;
     return parsed;
+  }
+
+  List<RowIssuePreview> _buildRowIssues(
+    List<ImportParseResult> parsedSheets,
+    ImportScopeResult scope,
+  ) {
+    final issues = <RowIssuePreview>[];
+    for (final parsed in parsedSheets) {
+      for (final row in parsed.rows) {
+        final isInScope = scope.inScopeRows.contains(row);
+        if (!isInScope) continue;
+        for (final issue in row.issues) {
+          issues.add(
+            RowIssuePreview(
+              rowNumber: row.rowNumber,
+              reason: issue.message,
+              blocksCommit: true,
+            ),
+          );
+        }
+      }
+      for (final ambiguity in parsed.ambiguousMappings) {
+        issues.add(
+          RowIssuePreview(
+            rowNumber: (parsed.headerRowNumber ?? 0) + 1,
+            reason: 'Multiple columns map to ${ambiguity.canonicalField}',
+            blocksCommit: true,
+          ),
+        );
+      }
+    }
+    for (final row in scope.duplicateRows) {
+      issues.add(
+        RowIssuePreview(
+          rowNumber: row.rowNumber,
+          reason: 'Duplicate ZIP5 ${row.normalizedZip5 ?? ''}',
+          blocksCommit: true,
+        ),
+      );
+    }
+    return issues;
   }
 
   Future<ImportPreview> buildPreview() async {
@@ -230,14 +295,6 @@ class CardImportService implements CardImportRepository {
     final scope = await _runner(
       _computeImportScopeJob(allRows, configuredRunner),
     );
-
-    final distinctRunners = <String>{};
-    for (final row in allRows) {
-      final runner = row.value('RUNNER');
-      if (runner != null && runner.trim().isNotEmpty) {
-        distinctRunners.add(normalizeRunnerCode(runner));
-      }
-    }
 
     final selectedSheets = <SheetPreview>[];
     for (final parsed in parsedSheets) {
@@ -266,27 +323,30 @@ class CardImportService implements CardImportRepository {
         SheetPreview(
           sheetName: parsed.sheetName ?? '',
           headerRowNumber: parsed.headerRowNumber,
+          rowCount: _decoded!.sheets[parsed.sheetName]?.length ?? 0,
           headerMappings: mappingPreview,
           ambiguousMappings: ambiguityPreview,
         ),
       );
     }
 
+    final excludedRows = parsedSheets.fold<int>(
+      0,
+      (sum, parsed) => sum + parsed.excludedRows,
+    );
     return ImportPreview(
       fileName: _cachedFileName ?? '',
       availableSheets: _decoded!.sheetNames,
       selectedSheetNames: sheetNames,
       selectedSheets: selectedSheets,
-      totalSourceRows: allRows.length,
+      totalSourceRows: scope.inScopeRows.length,
       includedRows: scope.includedRows,
-      excludedRows: scope.excludedRows,
+      excludedRows: excludedRows,
       invalidRows: scope.invalidRows,
       validRows: scope.validRows,
       duplicateRows: scope.duplicateRowsCount,
-      missingRunnerRows: scope.missingRunnerRows,
-      distinctRunnerCodes: distinctRunners.toList()..sort(),
       runnerCode: scope.scopeRunner,
-      needsRunnerConfirmation: false,
+      rowIssues: _buildRowIssues(parsedSheets, scope),
       requiresDistributorConfiguration: _currentRunnerCode == null,
     );
   }
@@ -295,15 +355,13 @@ class CardImportService implements CardImportRepository {
     required Uint8List bytes,
     required String fileName,
   }) {
-    if (_decoded == null ||
-        !identical(bytes, _cachedBytes) ||
-        fileName != _cachedFileName) {
+    if (_decoded == null || !_workbookMatches(bytes, fileName)) {
       final unsupported = fileName.trim().toLowerCase();
       if (!unsupported.endsWith('.xlsx')) {
         throw UnsupportedFileFormatException(fileName);
       }
       final decoded = decodeWorkbook(bytes: bytes, fileName: fileName);
-      _cachedBytes = bytes;
+      _cachedBytes = Uint8List.fromList(bytes);
       _cachedFileName = fileName;
       _decoded = decoded;
       _selectedSheetNames
@@ -332,18 +390,12 @@ class CardImportService implements CardImportRepository {
       configuredRunner: _currentRunnerCode,
       totalRows: allRows.length,
     );
-    final distinctRunners = <String>{};
-    for (final row in allRows) {
-      final runner = row.value('RUNNER');
-      if (runner != null && runner.trim().isNotEmpty) {
-        distinctRunners.add(normalizeRunnerCode(runner));
-      }
-    }
     final selectedSheets = <SheetPreview>[
       for (final parsed in parsedSheets)
         SheetPreview(
           sheetName: parsed.sheetName ?? '',
           headerRowNumber: parsed.headerRowNumber,
+          rowCount: _decoded!.sheets[parsed.sheetName]?.length ?? 0,
           headerMappings: parsed.headerMappings
               .map(
                 (mapping) => HeaderMappingPreview(
@@ -367,21 +419,23 @@ class CardImportService implements CardImportRepository {
               .toList(growable: false),
         ),
     ];
+    final excludedRows = parsedSheets.fold<int>(
+      0,
+      (sum, parsed) => sum + parsed.excludedRows,
+    );
     return ImportPreview(
       fileName: fileName,
       availableSheets: _decoded!.sheetNames,
       selectedSheetNames: sheetNames,
       selectedSheets: selectedSheets,
-      totalSourceRows: allRows.length,
+      totalSourceRows: scope.inScopeRows.length,
       includedRows: scope.includedRows,
-      excludedRows: scope.excludedRows,
+      excludedRows: excludedRows,
       invalidRows: scope.invalidRows,
       validRows: scope.validRows,
       duplicateRows: scope.duplicateRowsCount,
-      missingRunnerRows: scope.missingRunnerRows,
-      distinctRunnerCodes: distinctRunners.toList()..sort(),
       runnerCode: scope.scopeRunner,
-      needsRunnerConfirmation: false,
+      rowIssues: _buildRowIssues(parsedSheets, scope),
       requiresDistributorConfiguration: _currentRunnerCode == null,
     );
   }
@@ -396,6 +450,7 @@ class CardImportService implements CardImportRepository {
       headerRowNumber: _headerOverrides[sheetName],
       manualMappings: _manualMappings[sheetName],
       markDuplicates: false,
+      scopedRunner: _currentRunnerCode,
     );
     _parsedCache[key] = parsed;
     return parsed;
@@ -415,9 +470,7 @@ class CardImportService implements CardImportRepository {
     Uint8List bytes,
     String fileName,
   ) async {
-    if (_decoded == null ||
-        !identical(bytes, _cachedBytes) ||
-        fileName != _cachedFileName) {
+    if (_decoded == null || !_workbookMatches(bytes, fileName)) {
       await loadWorkbook(bytes: bytes, fileName: fileName);
     }
     return Future.value(
@@ -452,10 +505,16 @@ class CardImportService implements CardImportRepository {
 
     final joinedSheetName = preview.selectedSheetNames.join(' | ');
     final columnMappingJson = preview.selectedSheetNames.length == 1
-        ? jsonEncode(parsedSheets.single.columnMapping)
+        ? jsonEncode({
+            for (final entry in parsedSheets.single.columnMapping.entries)
+              entry.key.toString(): entry.value,
+          })
         : jsonEncode({
             for (final parsed in parsedSheets)
-              parsed.sheetName ?? '': parsed.columnMapping,
+              parsed.sheetName ?? '': {
+                for (final entry in parsed.columnMapping.entries)
+                  entry.key.toString(): entry.value,
+              },
           });
 
     final transaction = _db.transaction(() async {
@@ -496,10 +555,7 @@ class CardImportService implements CardImportRepository {
       final presentZip5 = <String>{};
       final snapshotCompanions = <CardSourceSnapshotsCompanion>[];
 
-      final rowsToPersist = <SourceCardRow>[
-        ...scope.inScopeRows,
-        ...scope.emptyRunnerRows,
-      ];
+      final rowsToPersist = <SourceCardRow>[...scope.inScopeRows];
       for (final row in rowsToPersist) {
         final isDuplicate = scope.duplicateRows.contains(row);
         final normalizedZip5 = row.normalizedZip5;

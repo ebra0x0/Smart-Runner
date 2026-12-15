@@ -95,7 +95,7 @@ void main() {
     expect(row.receiving?.day, 1);
     expect(row.finalDate?.month, 1);
     expect(row.finalDate?.year, 2027);
-    expect(result.columnMapping['ZIP5'], 'ZIP5');
+    expect(result.columnMapping[1], 'ZIP5');
   });
 
   test('marks duplicate normalized ZIP5 values inside one file', () {
@@ -188,8 +188,8 @@ void main() {
 
     final result = parser.parse(fileName: 'test-db.xlsx', bytes: bytes);
 
-    expect(result.columnMapping['Runner Code'], 'RUNNER');
-    expect(result.columnMapping['رقم البطاقة'], 'ZIP5');
+    expect(result.columnMapping[1], 'RUNNER');
+    expect(result.columnMapping[2], 'ZIP5');
     expect(
       result.ambiguousMappings.where(
         (mapping) => mapping.canonicalField == 'ZIP5',
@@ -255,9 +255,7 @@ void main() {
         bytes: bytes,
       );
 
-      expect(preview.distinctRunnerCodes, ['X25', 'X26']);
       expect(preview.runnerCode, isNull);
-      expect(preview.needsRunnerConfirmation, isFalse);
 
       service.configureRunner('X25');
       final configured = service.previewFile(
@@ -691,5 +689,163 @@ void main() {
     expect(batch.sheetName, 'Sheet A | Sheet B');
     final mapping = jsonDecode(batch.columnMappingJson) as Map<String, dynamic>;
     expect(mapping.keys, containsAll(['Sheet A', 'Sheet B']));
+  });
+
+  test('duplicate original headers map independently by column index', () {
+    final bytes = workbookBytes([
+      ['Data', 'Data', 'ZIP5', 'RUNNER'],
+      ['Customer A', 'Address A', 'AAAAA', 'X25'],
+    ]);
+    final result = parser.parse(
+      fileName: 'duplicate-header.xlsx',
+      bytes: bytes,
+      manualMappings: const {0: 'NAME', 1: 'ADDRESS'},
+    );
+
+    expect(result.columnMapping[0], 'NAME');
+    expect(result.columnMapping[1], 'ADDRESS');
+    expect(result.rows.single.value('NAME'), 'Customer A');
+    expect(result.rows.single.value('ADDRESS'), 'Address A');
+  });
+
+  test('mapping collisions block and resolve for import-relevant fields', () async {
+    final database = AppDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    final service = CardImportService(
+      database: database,
+      currentRunnerCode: 'X25',
+      runner: synchronousRunner,
+    );
+    final bytes = workbookBytes([
+      ['Data', 'Data', 'ZIP5', 'RUNNER'],
+      ['A', 'B', 'AAAAA', 'X25'],
+    ]);
+    await service.loadWorkbook(fileName: 'collisions.xlsx', bytes: bytes);
+    service.setManualMapping('Sheet1', 0, 'NAME');
+
+    service.setManualMapping('Sheet1', 1, 'NAME');
+    var preview = await service.buildPreview();
+    expect(preview.hasAmbiguities, isTrue);
+    expect(preview.canCommit, isFalse);
+
+    service.setManualMapping('Sheet1', 1, 'ADDRESS');
+    preview = await service.buildPreview();
+    expect(preview.hasAmbiguities, isFalse);
+    expect(preview.canCommit, isTrue);
+
+    service.setManualMapping('Sheet1', 1, null);
+    preview = await service.buildPreview();
+    expect(preview.hasAmbiguities, isFalse);
+    expect(preview.canCommit, isTrue);
+  });
+
+  test('reloading the exact same workbook reuses cached preview data', () async {
+    final database = AppDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    final service = CardImportService(
+      database: database,
+      currentRunnerCode: 'X25',
+      runner: synchronousRunner,
+    );
+    final bytes = workbookBytes([
+      ['ZIP5', 'RUNNER', 'NAME'],
+      ['AAAAA', 'X25', 'Same file'],
+    ]);
+
+    await service.loadWorkbook(fileName: 'same.xlsx', bytes: bytes);
+    final first = await service.buildPreview();
+    await service.loadWorkbook(
+      fileName: 'same.xlsx',
+      bytes: Uint8List.fromList(bytes),
+    );
+    final second = await service.buildPreview();
+
+    expect(second.fileName, first.fileName);
+    expect(second.includedRows, first.includedRows);
+    expect(second.validRows, first.validRows);
+    expect(second.canCommit, isTrue);
+  });
+
+  test('header row override reparses and is honored by commit', () async {
+    final database = AppDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    final service = CardImportService(
+      database: database,
+      currentRunnerCode: 'X25',
+      runner: synchronousRunner,
+    );
+    final bytes = workbookBytes([
+      ['Introductory text'],
+      ['ZIP5', 'RUNNER', 'NAME'],
+      ['AAAAA', 'X25', 'Header override'],
+    ]);
+    await service.loadWorkbook(fileName: 'header.xlsx', bytes: bytes);
+    final sheetName = service.previewFile(
+      fileName: 'header.xlsx',
+      bytes: bytes,
+    ).sheetName!;
+
+    service.setHeaderRow(sheetName, 1);
+    final preview = await service.buildPreview();
+    expect(preview.selectedSheets.single.headerRowNumber, 1);
+    expect(preview.canCommit, isTrue);
+
+    final summary = await service.importFile(
+      fileName: 'header.xlsx',
+      bytes: bytes,
+    );
+    expect(summary.newCards, 1);
+  });
+
+  test('blank and out-of-scope rows do not suppress missing snapshot cards',
+      () async {
+    final database = AppDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    final service = CardImportService(
+      database: database,
+      currentRunnerCode: 'X25',
+      runner: synchronousRunner,
+    );
+    await service.importFile(
+      fileName: 'initial.xlsx',
+      bytes: workbookBytes([
+        ['ZIP5', 'RUNNER', 'NAME'],
+        ['AAAAA', 'X25', 'Present'],
+        ['BBBBB', 'X25', 'Missing next'],
+      ]),
+    );
+
+    final mixedBytes = workbookBytes([
+      ['ZIP5', 'RUNNER', 'NAME'],
+      ['AAAAA', 'X25', 'Present'],
+      ['CCCCC', '', 'Blank runner'],
+      ['DDDDD', 'X50', 'Other distributor'],
+    ]);
+    await service.loadWorkbook(fileName: 'mixed.xlsx', bytes: mixedBytes);
+    final preview = await service.buildPreview();
+    expect(preview.totalSourceRows, 1);
+    expect(preview.includedRows, 1);
+    expect(preview.invalidRows, 0);
+    expect(preview.excludedRows, 2);
+    expect(preview.rowIssues, isEmpty);
+
+    final summary = await service.importFile(
+      fileName: 'mixed.xlsx',
+      bytes: mixedBytes,
+    );
+
+    expect(summary.notInLatestFile, 1);
+    expect(
+      (await database.cardsDao.findByZip5('AAAAA'))!
+          .isMissingFromLatestSnapshot,
+      isFalse,
+    );
+    expect(
+      (await database.cardsDao.findByZip5('BBBBB'))!
+          .isMissingFromLatestSnapshot,
+      isTrue,
+    );
+    expect(await database.cardsDao.findByZip5('CCCCC'), isNull);
+    expect(await database.cardsDao.findByZip5('DDDDD'), isNull);
   });
 }

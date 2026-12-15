@@ -136,3 +136,33 @@ to another runner are ignored and are never counted as invalid or imported;
 mapped rows with an empty RUNNER value remain invalid. Workbook decode happens
 once per selected file and parsing and scope aggregation use background
 processing.
+
+## 7. Implemented safety hardening (Task 5.1)
+
+Excel columns are identified by header-row column index for parsing and preview.
+The original header text remains available for display, while manual and
+automatic mappings are stored per index. This permits duplicate original headers
+to be mapped independently and prevents one duplicate header from overwriting
+another.
+
+Multiple mapped columns cannot resolve to the same import-relevant canonical
+field. Mapping collisions block commit until one column is remapped or excluded.
+This applies to optional import fields as well as `ZIP5` and `RUNNER`.
+
+Only rows validly scoped to the configured distributor contribute to snapshot
+presence. Blank `RUNNER` values and rows for another distributor are excluded
+from reconciliation. They cannot prevent a current-distributor card from being
+reported missing from the latest snapshot. Absence still only marks
+`notInLatestFile`/custody review; it never changes custody, delivered, returned,
+closed or voucher state.
+
+The existing import flow now offers a manual header-row dropdown per sheet.
+Changing the header row reparses the sheet and clears stale manual mappings for
+that sheet. Commit requires the selected row to be parsed and required/mapping
+validation to pass.
+
+The preview provides expandable row-level issues with Excel row number, source
+column/header, original value, reason and blocking-error or warning severity.
+Summary counts remain visible. Invalid rows require explicit exclusion
+confirmation in the UI; mapping and required-field collisions remain blocking
+until resolved.

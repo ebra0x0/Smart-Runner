@@ -377,17 +377,59 @@ abstract class AppLocalizations {
   /// **'Duplicate records'**
   String get importDuplicateRows;
 
-  /// No description provided for @importDistinctRunners.
-  ///
-  /// In en, this message translates to:
-  /// **'Distinct runner codes'**
-  String get importDistinctRunners;
-
   /// No description provided for @importHeaderMapping.
   ///
   /// In en, this message translates to:
   /// **'Header mapping'**
   String get importHeaderMapping;
+
+  /// No description provided for @importHeaderRow.
+  ///
+  /// In en, this message translates to:
+  /// **'Header row'**
+  String get importHeaderRow;
+
+  /// No description provided for @importValidationDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Validation details'**
+  String get importValidationDetails;
+
+  /// No description provided for @importBlockingError.
+  ///
+  /// In en, this message translates to:
+  /// **'Blocking error'**
+  String get importBlockingError;
+
+  /// No description provided for @importWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Warning'**
+  String get importWarning;
+
+  /// No description provided for @importValidationRow.
+  ///
+  /// In en, this message translates to:
+  /// **'Excel row'**
+  String get importValidationRow;
+
+  /// No description provided for @importValidationColumn.
+  ///
+  /// In en, this message translates to:
+  /// **'Source column'**
+  String get importValidationColumn;
+
+  /// No description provided for @importValidationValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Original value'**
+  String get importValidationValue;
+
+  /// No description provided for @importValidationReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Reason'**
+  String get importValidationReason;
 
   /// No description provided for @importUnknown.
   ///

@@ -156,10 +156,31 @@ class AppLocalizationsEn extends AppLocalizations {
   String get importDuplicateRows => 'Duplicate records';
 
   @override
-  String get importDistinctRunners => 'Distinct runner codes';
+  String get importHeaderMapping => 'Header mapping';
 
   @override
-  String get importHeaderMapping => 'Header mapping';
+  String get importHeaderRow => 'Header row';
+
+  @override
+  String get importValidationDetails => 'Validation details';
+
+  @override
+  String get importBlockingError => 'Blocking error';
+
+  @override
+  String get importWarning => 'Warning';
+
+  @override
+  String get importValidationRow => 'Excel row';
+
+  @override
+  String get importValidationColumn => 'Source column';
+
+  @override
+  String get importValidationValue => 'Original value';
+
+  @override
+  String get importValidationReason => 'Reason';
 
   @override
   String get importUnknown => 'Unknown';

@@ -107,6 +107,14 @@ The importer discovers sheets and detects a header row, with explicit UI
 selection as fallback. Header matching is a centralized exact/alias map; duplicate
 canonical mappings block required imports and are never auto-resolved.
 
+Task 5.1 preserves the original header for display but stores mapping state by
+sheet and zero-based column index. Import batch JSON serializes column indexes
+so duplicate headers are not collapsed. Collision validation covers every
+import-relevant canonical field. Header-row changes invalidate and reparse the
+cached preview, and preview row issues are presented before commit. Snapshot
+presence is derived only from validly scoped current-distributor rows; blank or
+out-of-scope runner rows are excluded.
+
 Runner filtering occurs before parsing synchronization. The configured runner
 code is trimmed only, preserving leading zeros and exact text identity. Other
 runner records are excluded from ImportRows, card changes and missing-record

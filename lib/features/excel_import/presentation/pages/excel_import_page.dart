@@ -35,11 +35,23 @@ class _ExcelImportPageState extends State<ExcelImportPage> {
   String? _processingStage;
   int _generation = 0;
   bool _loadedInPage = false;
+  Uint8List? _lastImportedBytes;
+  String? _lastImportedFileName;
+  ImportPreview? _lastImportedPreview;
+  ImportCommitSummary? _lastImportedSummary;
 
   @override
   void dispose() {
     if (_loadedInPage) _service.clearWorkbookCache();
     super.dispose();
+  }
+
+  bool _bytesEqual(Uint8List? first, Uint8List second) {
+    if (first == null || first.length != second.length) return false;
+    for (var index = 0; index < first.length; index++) {
+      if (first[index] != second[index]) return false;
+    }
+    return true;
   }
 
   Future<void> _pickFile() async {
@@ -73,6 +85,23 @@ class _ExcelImportPageState extends State<ExcelImportPage> {
 
     final bytes = await result.single.readAsBytes();
     if (!mounted || generation != _generation) return;
+
+    if (_lastImportedSummary != null &&
+        _lastImportedFileName == result.single.name &&
+        _bytesEqual(_lastImportedBytes, bytes)) {
+      setState(() {
+        _bytes = bytes;
+        _fileName = result.single.name;
+        _preview = _lastImportedPreview;
+        _summary = _lastImportedSummary;
+        _confirmedInvalidRows = false;
+        _processingStage = null;
+        _loadingFile = false;
+        _parsing = false;
+      });
+      return;
+    }
+
     setState(() {
       _bytes = bytes;
       _fileName = result.single.name;
@@ -165,6 +194,10 @@ class _ExcelImportPageState extends State<ExcelImportPage> {
       setState(() {
         _summary = summary;
         _processingStage = null;
+        _lastImportedBytes = Uint8List.fromList(_bytes!);
+        _lastImportedFileName = _fileName;
+        _lastImportedPreview = _preview;
+        _lastImportedSummary = summary;
       });
       _loadedInPage = false;
     } catch (error) {
@@ -271,13 +304,9 @@ class _ExcelImportPageState extends State<ExcelImportPage> {
           ),
         ],
         const SizedBox(height: 12),
-        Text('${l10n.importTotalRows}: ${preview.totalSourceRows}'),
         Text('${l10n.importIncludedRows}: ${preview.includedRows}'),
         Text('${l10n.importInvalidRows}: ${preview.invalidRows}'),
         Text('${l10n.importDuplicateRows}: ${preview.duplicateRows}'),
-        Text(
-          '${l10n.importDistinctRunners}: ${preview.distinctRunnerCodes.join(', ')}',
-        ),
         if (preview.duplicateRows > 0 && preview.selectedSheets.length > 1) ...[
           const SizedBox(height: 8),
           Text(l10n.importSheetDuplicateNote),
@@ -295,64 +324,113 @@ class _ExcelImportPageState extends State<ExcelImportPage> {
               style: TextStyle(color: Theme.of(context).colorScheme.error),
             ),
           ],
-          for (final mapping in sheet.headerMappings)
-            Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '${mapping.originalHeader.isEmpty ? '(empty)' : mapping.originalHeader} '
-                        '→ ${mapping.canonicalField ?? l10n.importUnknown}',
-                      ),
-                      Text(
-                        '${mapping.kind} / ${mapping.confidence}'
-                        '${mapping.canonicalField == 'ZIP5' || mapping.canonicalField == 'RUNNER' ? ' / required' : ''}',
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    ],
-                  ),
-                ),
-                Expanded(
-                  child: DropdownButton<String?>(
-                    value: mapping.canonicalField,
-                    hint: Text(l10n.importUnknown),
-                    items: [
-                      const DropdownMenuItem(
-                        value: null,
-                        child: Text('Unknown'),
-                      ),
-                      for (final field in const [
-                        'ZIP5',
-                        'ISSUE',
-                        'ISSUETXT',
-                        'RUNNER',
-                        'NAME',
-                        'ADDRESS',
-                        'SorResult',
-                        'SorDate',
-                        'CcResult',
-                        'CcApp',
-                        'IssueType',
-                        'Receiving',
-                        'FirstDay',
-                        'Final',
-                        'FinalGov',
-                      ])
-                        DropdownMenuItem(value: field, child: Text(field)),
-                    ],
-                    onChanged: _parsing || _importing
-                        ? null
-                        : (value) => _setMapping(
-                            sheet.sheetName,
-                            mapping.location,
-                            value,
+          ExpansionTile(
+            initiallyExpanded: false,
+            tilePadding: EdgeInsets.zero,
+            title: Text(l10n.importHeaderMapping),
+            children: [
+              for (final mapping in sheet.headerMappings)
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${mapping.originalHeader.isEmpty ? '(empty)' : mapping.originalHeader} '
+                            '→ ${mapping.canonicalField ?? l10n.importUnknown}',
                           ),
+                          Text(
+                            '${mapping.kind} / ${mapping.confidence}'
+                            '${mapping.canonicalField == 'ZIP5' || mapping.canonicalField == 'RUNNER' ? ' / required' : ''}',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+                    ),
+                    Expanded(
+                      child: DropdownButton<String?>(
+                        value: mapping.canonicalField,
+                        hint: Text(l10n.importUnknown),
+                        items: [
+                          const DropdownMenuItem(
+                            value: null,
+                            child: Text('Unknown'),
+                          ),
+                          for (final field in const [
+                            'ZIP5',
+                            'ISSUE',
+                            'ISSUETXT',
+                            'RUNNER',
+                            'NAME',
+                            'ADDRESS',
+                            'SorResult',
+                            'SorDate',
+                            'CcResult',
+                            'CcApp',
+                            'IssueType',
+                            'Receiving',
+                            'FirstDay',
+                            'Final',
+                            'FinalGov',
+                          ])
+                            DropdownMenuItem(value: field, child: Text(field)),
+                        ],
+                        onChanged: _parsing || _importing
+                            ? null
+                            : (value) => _setMapping(
+                                sheet.sheetName,
+                                mapping.location,
+                                value,
+                              ),
+                      ),
+                    ),
+                  ],
+                ),
+            ],
+          ),
+        ],
+        if (preview.rowIssues.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          ExpansionTile(
+            initiallyExpanded: false,
+            tilePadding: EdgeInsets.zero,
+            title: Text(
+              '${l10n.importValidationDetails} (${preview.rowIssues.length})',
+            ),
+            children: [
+              for (final issue in preview.rowIssues.take(20))
+                ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(
+                    issue.blocksCommit
+                        ? Icons.error_outline
+                        : Icons.warning_amber_outlined,
+                    color: issue.blocksCommit
+                        ? Theme.of(context).colorScheme.error
+                        : Theme.of(context).colorScheme.secondary,
+                  ),
+                  title: Text(
+                    '${l10n.importValidationRow} ${issue.rowNumber}',
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                  subtitle: Text(
+                    issue.reason,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
-              ],
-            ),
+              if (preview.rowIssues.length > 20)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4, bottom: 12),
+                  child: Text(
+                    '+${preview.rowIssues.length - 20}',
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+            ],
+          ),
         ],
         if (preview.hasInvalidRows) ...[
           CheckboxListTile(

@@ -56,6 +56,20 @@ class AmbiguousHeaderMapping {
   final List<HeaderMapping> columns;
 }
 
+class SourceIssue {
+  const SourceIssue({
+    required this.code,
+    required this.message,
+    this.sourceColumn,
+    this.originalValue,
+  });
+
+  final ImportIssueCode code;
+  final String message;
+  final String? sourceColumn;
+  final String? originalValue;
+}
+
 const Map<String, String> approvedEnglishAliases = {
   'RUNNER': 'RUNNER',
   'Runner': 'RUNNER',
@@ -96,16 +110,19 @@ class ImportParseResult {
     this.headerRowNumber,
     this.headerMappings = const [],
     this.ambiguousMappings = const [],
+    this.excludedRows = 0,
   });
 
   final List<SourceCardRow> rows;
   final String? sheetName;
-  final Map<String, String> columnMapping;
+  final Map<int, String?> columnMapping;
   final List<String> availableSheets;
   final int? headerRowNumber;
   final List<HeaderMapping> headerMappings;
   final List<AmbiguousHeaderMapping> ambiguousMappings;
+  final int excludedRows;
 
+  bool get hasAmbiguousMappings => ambiguousMappings.isNotEmpty;
   bool get hasAmbiguousRequiredMappings => ambiguousMappings.any(
     (mapping) =>
         mapping.canonicalField == 'ZIP5' || mapping.canonicalField == 'RUNNER',
@@ -185,6 +202,7 @@ ImportParseResult parseDecodedTable({
   int? headerRowNumber,
   Map<int, String?>? manualMappings,
   bool markDuplicates = false,
+  String? scopedRunner,
 }) {
   final rows = workbook.sheets[sheetName] ?? const <List<String>>[];
   return const ExcelImportParser()._parseTable(
@@ -194,6 +212,7 @@ ImportParseResult parseDecodedTable({
     headerRowNumber: headerRowNumber,
     manualMappings: manualMappings,
     markDuplicates: markDuplicates,
+    scopedRunner: scopedRunner,
   );
 }
 
@@ -209,25 +228,39 @@ class SourceCardRow {
     normalizedZip5 = rawZip == null ? null : normalizeZip5(rawZip);
 
     if (rawZip == null || rawZip.trim().isEmpty) {
-      addIssue(ImportIssueCode.missingZip5, 'Missing ZIP5');
+      addIssue(
+        ImportIssueCode.missingZip5,
+        'Missing ZIP5',
+        sourceColumn: 'ZIP5',
+        originalValue: rawZip,
+      );
     } else {
       final normalized = normalizeZip5(rawZip);
       if (!RegExp(r'^[A-Z0-9]{5}$').hasMatch(normalized)) {
         addIssue(
           ImportIssueCode.invalidZip5,
           'Invalid ZIP5 identifier: $rawZip',
+          sourceColumn: 'ZIP5',
+          originalValue: rawZip,
         );
       }
     }
 
     final rawRunner = value('RUNNER');
     if (raw.containsKey('RUNNER') && rawRunner == null) {
-      addIssue(ImportIssueCode.missingRunner, 'Missing runner code');
+      addIssue(
+        ImportIssueCode.missingRunner,
+        'Missing runner code',
+        sourceColumn: 'RUNNER',
+        originalValue: rawRunner,
+      );
     } else if (rawRunner != null &&
         !isValidDistributorCode(normalizeRunnerCode(rawRunner))) {
       addIssue(
         ImportIssueCode.invalidRunner,
         'Invalid distributor code: $rawRunner',
+        sourceColumn: 'RUNNER',
+        originalValue: rawRunner,
       );
     }
 
@@ -245,6 +278,7 @@ class SourceCardRow {
   final Map<String, String> unknownColumns;
   final List<ImportIssueCode> issueCodes = [];
   final List<String> issueMessages = [];
+  final List<SourceIssue> issues = [];
 
   late final String? zip5Raw;
   late final String? normalizedZip5;
@@ -264,9 +298,29 @@ class SourceCardRow {
   bool get isDuplicate => issueCodes.contains(ImportIssueCode.duplicateZip5);
   bool get isValid => issueCodes.isEmpty;
 
-  void addIssue(ImportIssueCode code, String message) {
+  void addIssue(
+    ImportIssueCode code,
+    String message, {
+    String? sourceColumn,
+    String? originalValue,
+  }) {
     if (!issueCodes.contains(code)) issueCodes.add(code);
     issueMessages.add(message);
+    if (!issues.any(
+      (issue) =>
+          issue.code == code &&
+          issue.sourceColumn == sourceColumn &&
+          issue.originalValue == originalValue,
+    )) {
+      issues.add(
+        SourceIssue(
+          code: code,
+          message: message,
+          sourceColumn: sourceColumn,
+          originalValue: originalValue,
+        ),
+      );
+    }
   }
 
   DateTime? _parseDateOnly(String? rawValue, String field) {
@@ -286,7 +340,12 @@ class SourceCardRow {
       r'^(\d{1,2})([\/.-])(\d{1,2})\2(\d{4})$',
     ).firstMatch(clean);
     if (match == null) {
-      addIssue(ImportIssueCode.invalidDate, 'Invalid $field date: $clean');
+      addIssue(
+        ImportIssueCode.invalidDate,
+        'Invalid $field date: $clean',
+        sourceColumn: field,
+        originalValue: clean,
+      );
       return null;
     }
     final day = int.parse(match.group(1)!);
@@ -294,7 +353,12 @@ class SourceCardRow {
     final year = int.parse(match.group(4)!);
     final result = DateTime.utc(year, month, day);
     if (result.year != year || result.month != month || result.day != day) {
-      addIssue(ImportIssueCode.invalidDate, 'Invalid $field date: $clean');
+      addIssue(
+        ImportIssueCode.invalidDate,
+        'Invalid $field date: $clean',
+        sourceColumn: field,
+        originalValue: clean,
+      );
       return null;
     }
     return result;
@@ -325,7 +389,12 @@ class SourceCardRow {
 
     final timeParts = parts[1].split(':');
     if (timeParts.length < 2 || timeParts.length > 3) {
-      addIssue(ImportIssueCode.invalidDate, 'Invalid $field time: $clean');
+      addIssue(
+        ImportIssueCode.invalidDate,
+        'Invalid $field time: $clean',
+        sourceColumn: field,
+        originalValue: clean,
+      );
       return null;
     }
     try {
@@ -333,23 +402,43 @@ class SourceCardRow {
       final minute = int.parse(timeParts[1]);
       final second = timeParts.length == 3 ? int.parse(timeParts[2]) : 0;
       if (minute < 0 || minute > 59 || second < 0 || second > 59) {
-        addIssue(ImportIssueCode.invalidDate, 'Invalid $field time: $clean');
+        addIssue(
+          ImportIssueCode.invalidDate,
+          'Invalid $field time: $clean',
+          sourceColumn: field,
+          originalValue: clean,
+        );
         return null;
       }
       if (parts.length >= 3) {
         final marker = parts[2].toLowerCase();
         if (marker != 'am' && marker != 'pm') {
-          addIssue(ImportIssueCode.invalidDate, 'Invalid $field time: $clean');
+          addIssue(
+            ImportIssueCode.invalidDate,
+            'Invalid $field time: $clean',
+            sourceColumn: field,
+            originalValue: clean,
+          );
           return null;
         }
         if (hour < 1 || hour > 12) {
-          addIssue(ImportIssueCode.invalidDate, 'Invalid $field time: $clean');
+          addIssue(
+            ImportIssueCode.invalidDate,
+            'Invalid $field time: $clean',
+            sourceColumn: field,
+            originalValue: clean,
+          );
           return null;
         }
         if (marker == 'pm' && hour < 12) hour += 12;
         if (marker == 'am' && hour == 12) hour = 0;
       } else if (hour < 0 || hour > 23) {
-        addIssue(ImportIssueCode.invalidDate, 'Invalid $field time: $clean');
+        addIssue(
+          ImportIssueCode.invalidDate,
+          'Invalid $field time: $clean',
+          sourceColumn: field,
+          originalValue: clean,
+        );
         return null;
       }
       return DateTime.utc(
@@ -361,7 +450,12 @@ class SourceCardRow {
         second,
       );
     } catch (_) {
-      addIssue(ImportIssueCode.invalidDate, 'Invalid $field time: $clean');
+      addIssue(
+        ImportIssueCode.invalidDate,
+        'Invalid $field time: $clean',
+        sourceColumn: field,
+        originalValue: clean,
+      );
       return null;
     }
   }
@@ -402,6 +496,7 @@ class ExcelImportParser {
     int? headerRowNumber,
     Map<int, String?>? manualMappings,
     bool markDuplicates = true,
+    String? scopedRunner,
   }) {
     final lowerName = fileName.trim().toLowerCase();
     if (!lowerName.endsWith('.xlsx')) {
@@ -436,6 +531,7 @@ class ExcelImportParser {
       headerRowNumber: headerRowNumber,
       manualMappings: manualMappings,
       markDuplicates: markDuplicates,
+      scopedRunner: scopedRunner,
     );
   }
 
@@ -511,6 +607,7 @@ class ExcelImportParser {
     int? headerRowNumber,
     Map<int, String?>? manualMappings,
     bool markDuplicates = true,
+    String? scopedRunner,
   }) {
     if (rows.isEmpty) {
       return ImportParseResult(
@@ -525,15 +622,13 @@ class ExcelImportParser {
     final headerIndex = selectedHeaderRow.clamp(0, rows.length - 1);
     final header = rows[headerIndex].map((value) => value.trim()).toList();
     final details = _buildMapping(header, manualMappings);
-    final mapping = <String, String>{};
+    final mapping = <int, String?>{};
     for (final detail in details) {
-      if (detail.canonicalField != null &&
-          detail.kind != HeaderMappingKind.unknown) {
-        mapping[detail.originalHeader] = detail.canonicalField!;
-      }
+      mapping[detail.location] = detail.canonicalField;
     }
     final ambiguities = _findAmbiguities(details);
     final parsed = <SourceCardRow>[];
+    var excludedRows = 0;
 
     for (var index = headerIndex + 1; index < rows.length; index++) {
       final row = rows[index];
@@ -545,12 +640,25 @@ class ExcelImportParser {
       for (var columnIndex = 0; columnIndex < header.length; columnIndex++) {
         final sourceHeader = header[columnIndex];
         final value = columnIndex < row.length ? row[columnIndex] : '';
-        final canonical = mapping[sourceHeader];
+        final canonical = mapping[columnIndex];
 
         if (canonical == null) {
           if (sourceHeader.isNotEmpty) unknown[sourceHeader] = value;
         } else {
           raw[canonical] = value;
+        }
+      }
+
+      if (scopedRunner != null) {
+        final runner = raw['RUNNER'];
+        if (runner == null || runner.trim().isEmpty) {
+          excludedRows++;
+          continue;
+        }
+        if (normalizeRunnerCode(runner) !=
+            normalizeRunnerCode(scopedRunner)) {
+          excludedRows++;
+          continue;
         }
       }
 
@@ -574,6 +682,7 @@ class ExcelImportParser {
       headerRowNumber: selectedHeaderRow,
       headerMappings: details,
       ambiguousMappings: ambiguities,
+      excludedRows: excludedRows,
     );
   }
 
@@ -704,6 +813,8 @@ class ExcelImportParser {
         row.addIssue(
           ImportIssueCode.duplicateZip5,
           'Duplicate ZIP5 ${entry.key} in imported file',
+          sourceColumn: 'ZIP5',
+          originalValue: row.zip5Raw,
         );
       }
     }

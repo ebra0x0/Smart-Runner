@@ -157,10 +157,31 @@ class AppLocalizationsAr extends AppLocalizations {
   String get importDuplicateRows => 'السجلات المكررة';
 
   @override
-  String get importDistinctRunners => 'أكواد الموزعين المكتشفة';
+  String get importHeaderMapping => 'ربط الأعمدة';
 
   @override
-  String get importHeaderMapping => 'ربط الأعمدة';
+  String get importHeaderRow => 'صف العناوين';
+
+  @override
+  String get importValidationDetails => 'تفاصيل التحقق';
+
+  @override
+  String get importBlockingError => 'خطأ مانع للاستيراد';
+
+  @override
+  String get importWarning => 'تحذير';
+
+  @override
+  String get importValidationRow => 'صف الإكسيل';
+
+  @override
+  String get importValidationColumn => 'العمود المصدر';
+
+  @override
+  String get importValidationValue => 'القيمة الأصلية';
+
+  @override
+  String get importValidationReason => 'السبب';
 
   @override
   String get importUnknown => 'غير معروف';

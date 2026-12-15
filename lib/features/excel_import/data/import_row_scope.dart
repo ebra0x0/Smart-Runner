@@ -10,7 +10,6 @@ class ImportScopeResult {
     required this.validRows,
     required this.invalidRows,
     required this.duplicateRowsCount,
-    required this.missingRunnerRows,
     required this.includedRows,
     required this.excludedRows,
   });
@@ -23,7 +22,6 @@ class ImportScopeResult {
   final int validRows;
   final int invalidRows;
   final int duplicateRowsCount;
-  final int missingRunnerRows;
   final int includedRows;
   final int excludedRows;
 }
@@ -34,12 +32,9 @@ ImportScopeResult computeImportScope({
   required int totalRows,
 }) {
   final distinctRunners = <String>{};
-  var missingRunnerRows = 0;
   for (final row in rows) {
     final runner = row.value('RUNNER');
-    if (runner == null || runner.trim().isEmpty) {
-      missingRunnerRows++;
-    } else {
+    if (runner != null && runner.trim().isNotEmpty) {
       distinctRunners.add(normalizeRunnerCode(runner));
     }
   }
@@ -57,7 +52,6 @@ ImportScopeResult computeImportScope({
       validRows: 0,
       invalidRows: 0,
       duplicateRowsCount: 0,
-      missingRunnerRows: missingRunnerRows,
       includedRows: 0,
       excludedRows: 0,
     );
@@ -104,12 +98,6 @@ ImportScopeResult computeImportScope({
       invalidRows++;
     }
   }
-  for (final row in rows) {
-    final runner = row.value('RUNNER');
-    if (runner == null || runner.trim().isEmpty) {
-      invalidRows++;
-    }
-  }
 
   return ImportScopeResult(
     scopeRunner: scopeRunner,
@@ -120,7 +108,6 @@ ImportScopeResult computeImportScope({
     validRows: validRows,
     invalidRows: invalidRows,
     duplicateRowsCount: duplicateRows.length,
-    missingRunnerRows: missingRunnerRows,
     includedRows: inScope.length,
     excludedRows: excludedRows,
   );
