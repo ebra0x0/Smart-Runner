@@ -50,3 +50,5 @@ app.*.map.json
 **/*.g.dart
 lib/core/database/app_database.steps.dart
 test/core/database/generated/
+# Widget Preview related
+.widget_preview/

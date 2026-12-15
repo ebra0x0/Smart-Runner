@@ -28,7 +28,11 @@ void main() {
 
   setUp(() {
     database = AppDatabase(NativeDatabase.memory());
-    importer = CardImportService(database: database, currentRunnerCode: 'X25');
+    importer = CardImportService(
+      database: database,
+      currentRunnerCode: 'X25',
+      runner: <T>(T Function() computation) async => computation(),
+    );
     cardsRepository = DriftCardsRepository(
       database: database,
       logger: RecordingLogger(),
@@ -51,6 +55,27 @@ void main() {
       bytes: createWorkbook(fileRows(cards)),
     );
   }
+
+  test(
+    'default background runner imports without sending service state to isolate',
+    () async {
+      final service = CardImportService(
+        database: database,
+        currentRunnerCode: 'X25',
+      );
+      final summary = await service.importFile(
+        fileName: 'isolate.xlsx',
+        bytes: createWorkbook(
+          fileRows([
+            ['AAAAA', 'X25', 'A', 'Bank A Debit'],
+          ]),
+        ),
+      );
+
+      expect(summary.newCards, 1);
+      expect(await database.cardsDao.findByZip5('AAAAA'), isNotNull);
+    },
+  );
 
   test(
     'smaller snapshots preserve custody and count all missing cards',

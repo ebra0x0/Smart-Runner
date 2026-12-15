@@ -127,3 +127,12 @@ flagged as missing from the latest snapshot without changing their custody or
 lifecycle state. The flag is cleared when the card appears again or is
 explicitly resolved; missing cards remain available for review. Manual cards
 and cards owned by another runner are excluded from missing-record marking.
+
+Optional multi-sheet selection is available, with one sheet selected by
+default. Header detection and manual mappings are handled independently for
+each selected sheet. Duplicate ZIP5 values across selected sheets follow the
+same blocking duplicate rule as duplicates within one sheet. Rows belonging
+to another runner are ignored and are never counted as invalid or imported;
+mapped rows with an empty RUNNER value remain invalid. Workbook decode happens
+once per selected file and parsing and scope aggregation use background
+processing.

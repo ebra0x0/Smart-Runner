@@ -24,6 +24,28 @@ void main() {
     expect(ar.navFollowUps, isNot(en.navFollowUps));
     expect(ar.titleSettings, isNot(en.titleSettings));
     expect(ar.errorStartup, isNot(en.errorStartup));
+    expect(en.importTotalRows, 'Total cards');
+    expect(en.importIncludedRows, 'Your cards');
+    expect(ar.importTotalRows, 'إجمالي الكروت');
+    expect(ar.importIncludedRows, 'كروتك');
+    expect(en.importSheetsTitle, 'Sheets to import');
+    expect(ar.importSheetsTitle, 'الشيتات المراد استيرادها');
+    expect(
+      en.importSheetMissingRequired,
+      'The ZIP5 and RUNNER columns must be mapped in this sheet, or deselect it.',
+    );
+    expect(
+      ar.importSheetMissingRequired,
+      'يجب ربط عمودي ZIP5 و RUNNER في هذا الشيت، أو ألغِ اختياره.',
+    );
+    expect(
+      en.importSheetDuplicateNote,
+      'Duplicate cards were found. If they appear in more than one selected sheet, deselect one of the sheets or exclude these rows.',
+    );
+    expect(
+      ar.importSheetDuplicateNote,
+      'تم العثور على كروت مكررة. إذا كانت موجودة في أكثر من شيت مختار، ألغِ اختيار أحد الشيتات أو استبعد هذه الصفوف.',
+    );
   });
 
   test('the delegate rejects unsupported languages', () {

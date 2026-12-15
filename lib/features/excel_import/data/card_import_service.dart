@@ -1,41 +1,59 @@
 import 'dart:convert';
 
 import 'package:drift/drift.dart';
-import 'package:flutter/foundation.dart';
 import 'package:smart_runner/core/database/app_database.dart';
 import 'package:smart_runner/core/database/enums/database_enums.dart';
 import 'package:smart_runner/core/logging/app_logger.dart';
+import 'package:smart_runner/core/settings/distributor_codes.dart';
+import 'package:smart_runner/features/excel_import/data/background_runner.dart';
 import 'package:smart_runner/features/excel_import/data/excel_import_parser.dart';
+import 'package:smart_runner/features/excel_import/data/import_row_scope.dart';
 import 'package:smart_runner/features/excel_import/domain/entities/import_commit_summary.dart';
 import 'package:smart_runner/features/excel_import/domain/entities/import_preview.dart';
 import 'package:smart_runner/features/excel_import/domain/repositories/card_import_repository.dart';
 import 'package:smart_runner/features/settings/domain/repositories/app_settings_repository.dart';
-import 'package:smart_runner/core/settings/distributor_codes.dart';
 
-class _ExcelParseRequest {
-  const _ExcelParseRequest({
-    required this.bytes,
-    required this.fileName,
-    required this.sheetName,
-    required this.headerRowNumber,
-    required this.manualMappings,
-  });
-
-  final Uint8List bytes;
-  final String fileName;
-  final String? sheetName;
-  final int? headerRowNumber;
-  final Map<int, String?>? manualMappings;
+DecodedWorkbook Function() _decodeWorkbookJob(
+  Uint8List bytes,
+  String fileName,
+) {
+  return () => decodeWorkbook(bytes: bytes, fileName: fileName);
 }
 
-ImportParseResult _parseExcelInIsolate(_ExcelParseRequest request) {
-  return const ExcelImportParser().parse(
-    bytes: request.bytes,
-    fileName: request.fileName,
-    sheetName: request.sheetName,
-    headerRowNumber: request.headerRowNumber,
-    manualMappings: request.manualMappings,
+ImportParseResult Function() _parseSheetJob(
+  DecodedWorkbook workbook,
+  String sheetName,
+  int? headerRowNumber,
+  Map<int, String?>? manualMappings,
+) {
+  return () => parseDecodedTable(
+    workbook: workbook,
+    sheetName: sheetName,
+    headerRowNumber: headerRowNumber,
+    manualMappings: manualMappings,
+    markDuplicates: false,
   );
+}
+
+ImportScopeResult Function() _computeImportScopeJob(
+  List<SourceCardRow> rows,
+  String? configuredRunner,
+) {
+  return () => computeImportScope(
+    rows: rows,
+    configuredRunner: configuredRunner,
+    totalRows: rows.length,
+  );
+}
+
+class WorkbookInfo {
+  const WorkbookInfo({
+    required this.availableSheets,
+    required this.defaultSheetName,
+  });
+
+  final List<String> availableSheets;
+  final String? defaultSheetName;
 }
 
 class CardImportService implements CardImportRepository {
@@ -43,33 +61,39 @@ class CardImportService implements CardImportRepository {
     required AppDatabase database,
     AppLogger? logger,
     String? currentRunnerCode,
-    String? selectedSheetName,
     AppSettingsRepository? settingsRepository,
+    BackgroundRunner? runner,
   }) : _db = database,
-       _logger = logger,
        _currentRunnerCode = currentRunnerCode == null
            ? null
            : (isValidDistributorCode(normalizeRunnerCode(currentRunnerCode))
                  ? normalizeRunnerCode(currentRunnerCode)
                  : null),
-       _selectedSheetName = selectedSheetName,
-       _settingsRepository = settingsRepository;
+       _settingsRepository = settingsRepository,
+       _runner =
+           runner ??
+           (<T>(T Function() computation) =>
+               isolateBackgroundRunner(computation));
 
   final AppDatabase _db;
-  final AppLogger? _logger;
   final AppSettingsRepository? _settingsRepository;
+  final BackgroundRunner _runner;
   String? _currentRunnerCode;
-  String? _selectedSheetName;
-  int? _headerRowNumber;
-  Map<int, String?>? _manualMappings;
-  String? _lastParsedCacheKey;
-  ImportParseResult? _lastParsed;
+
+  DecodedWorkbook? _decoded;
+  Uint8List? _cachedBytes;
+  String? _cachedFileName;
+  final Set<String> _selectedSheetNames = <String>{};
+  final Map<String, Map<int, String?>> _manualMappings =
+      <String, Map<int, String?>>{};
+  final Map<String, int?> _headerOverrides = <String, int?>{};
+  final Map<String, ImportParseResult> _parsedCache =
+      <String, ImportParseResult>{};
 
   Future<void> _resolveConfiguredRunner() async {
     if (_settingsRepository == null) return;
     final configured = await _settingsRepository.loadDistributorCode();
     if (configured == null) {
-      _currentRunnerCode = null;
       return;
     }
     final normalized = normalizeRunnerCode(configured);
@@ -83,138 +107,321 @@ class CardImportService implements CardImportRepository {
     _currentRunnerCode = isValidDistributorCode(normalized) ? normalized : null;
   }
 
+  @Deprecated('Use selectSheets instead.')
   void selectSheet(String? sheetName) {
-    if (_selectedSheetName == sheetName) return;
-    _selectedSheetName = sheetName;
-    _headerRowNumber = null;
-    _manualMappings = null;
-    _invalidateParsedCache();
+    if (sheetName == null) return;
+    selectSheets(<String>{sheetName});
   }
 
+  @Deprecated('Use setHeaderRow and setManualMapping instead.')
   void configureMapping({
     int? headerRowNumber,
     Map<int, String?>? manualMappings,
   }) {
-    _headerRowNumber = headerRowNumber;
-    _manualMappings = manualMappings;
-    _invalidateParsedCache();
+    for (final sheetName in _selectedSheetNames) {
+      if (headerRowNumber == null) {
+        _headerOverrides.remove(sheetName);
+      } else {
+        setHeaderRow(sheetName, headerRowNumber);
+      }
+      if (manualMappings == null) {
+        _manualMappings.remove(sheetName);
+      } else {
+        _manualMappings[sheetName] = Map<int, String?>.from(manualMappings);
+      }
+    }
   }
 
-  void _invalidateParsedCache() {
-    _lastParsedCacheKey = null;
-    _lastParsed = null;
-  }
-
-  String _parsedCacheKey({required String fileName, required Uint8List bytes}) {
-    final mappings = _manualMappings == null
-        ? ''
-        : _manualMappings!.entries
-              .map((entry) => '${entry.key}:${entry.value ?? ''}')
-              .join('|');
-    return '${fileName.length}:${_selectedSheetName ?? ''}:'
-        '${_headerRowNumber?.toString() ?? ''}:$mappings:${identityHashCode(bytes)}';
-  }
-
-  Future<ImportPreview> previewFile({
+  Future<WorkbookInfo> loadWorkbook({
     required Uint8List bytes,
     required String fileName,
   }) async {
     await _resolveConfiguredRunner();
-    final request = _ExcelParseRequest(
-      bytes: bytes,
-      fileName: fileName,
-      sheetName: _selectedSheetName,
-      headerRowNumber: _headerRowNumber,
-      manualMappings: _manualMappings,
+    final decoded = await _runner(_decodeWorkbookJob(bytes, fileName));
+    _cachedBytes = bytes;
+    _cachedFileName = fileName;
+    _decoded = decoded;
+    _selectedSheetNames
+      ..clear()
+      ..addAll(
+        decoded.defaultSheetName == null
+            ? const <String>[]
+            : <String>[decoded.defaultSheetName!],
+      );
+    _manualMappings.clear();
+    _headerOverrides.clear();
+    _parsedCache.clear();
+    return WorkbookInfo(
+      availableSheets: decoded.sheetNames,
+      defaultSheetName: decoded.defaultSheetName,
     );
-    final cacheKey = _parsedCacheKey(fileName: fileName, bytes: bytes);
-    final parsed = cacheKey == _lastParsedCacheKey && _lastParsed != null
-        ? _lastParsed!
-        : await compute(_parseExcelInIsolate, request);
-    _lastParsedCacheKey = cacheKey;
-    _lastParsed = parsed;
-    final distinctRunners = <String>{};
-    var missingRunnerRows = 0;
-    var includedRows = 0;
-    var excludedRows = 0;
-    var invalidRows = 0;
-    var duplicateRows = 0;
+  }
 
-    for (final row in parsed.rows) {
+  void selectSheets(Set<String> sheetNames) {
+    if (_decoded == null) return;
+    final available = _decoded!.sheetNames.toSet();
+    final retained = sheetNames
+        .where((name) => available.contains(name))
+        .toSet();
+    if (retained.isEmpty) return;
+    _selectedSheetNames
+      ..clear()
+      ..addAll(retained);
+    for (final name in _manualMappings.keys.toList(growable: false)) {
+      if (!retained.contains(name)) _manualMappings.remove(name);
+    }
+    for (final name in _headerOverrides.keys.toList(growable: false)) {
+      if (!retained.contains(name)) _headerOverrides.remove(name);
+    }
+  }
+
+  void setManualMapping(String sheetName, int columnIndex, String? field) {
+    final mappings = _manualMappings.putIfAbsent(
+      sheetName,
+      () => <int, String?>{},
+    );
+    mappings[columnIndex] = field;
+  }
+
+  void setHeaderRow(String sheetName, int? rowNumber) {
+    _headerOverrides[sheetName] = rowNumber;
+  }
+
+  String _parseCacheKey(String sheetName) {
+    final override = _headerOverrides[sheetName];
+    final mappings = _manualMappings[sheetName];
+    final entries = <MapEntry<int, String?>>[
+      if (mappings != null) ...mappings.entries,
+    ]..sort((a, b) => a.key.compareTo(b.key));
+    return '$sheetName|${override ?? ''}|${entries.map((entry) => '${entry.key}:${entry.value ?? ''}').join('|')}';
+  }
+
+  Future<ImportParseResult> _parseSheet(String sheetName) async {
+    final key = _parseCacheKey(sheetName);
+    final cached = _parsedCache[key];
+    if (cached != null) return cached;
+    final workbook = _decoded!;
+    final mappings = _manualMappings[sheetName];
+    final override = _headerOverrides[sheetName];
+    final parsed = await _runner(
+      _parseSheetJob(workbook, sheetName, override, mappings),
+    );
+    _parsedCache[key] = parsed;
+    return parsed;
+  }
+
+  Future<ImportPreview> buildPreview() async {
+    await _resolveConfiguredRunner();
+    if (_decoded == null) {
+      throw const ImportBlockedException('No workbook is loaded.');
+    }
+    final sheetNames = _decoded!.sheetNames
+        .where((name) => _selectedSheetNames.contains(name))
+        .toList(growable: false);
+    final parsedSheets = <ImportParseResult>[];
+    for (final sheetName in sheetNames) {
+      parsedSheets.add(await _parseSheet(sheetName));
+    }
+
+    final allRows = <SourceCardRow>[
+      for (final parsed in parsedSheets) ...parsed.rows,
+    ];
+    final configuredRunner = _currentRunnerCode;
+    final scope = await _runner(
+      _computeImportScopeJob(allRows, configuredRunner),
+    );
+
+    final distinctRunners = <String>{};
+    for (final row in allRows) {
       final runner = row.value('RUNNER');
-      if (runner == null || runner.trim().isEmpty) {
-        missingRunnerRows++;
-      } else {
+      if (runner != null && runner.trim().isNotEmpty) {
         distinctRunners.add(normalizeRunnerCode(runner));
       }
-      if (row.isDuplicate) duplicateRows++;
-      if (!row.isValid) invalidRows++;
-
-      if (_currentRunnerCode == null) {
-        continue;
-      }
-      if (runner != null && normalizeRunnerCode(runner) == _currentRunnerCode) {
-        includedRows++;
-      } else {
-        excludedRows++;
-      }
     }
 
-    final effectiveRunner = _currentRunnerCode;
-    final requiresDistributorConfiguration = effectiveRunner == null;
-
-    var validRows = 0;
-    if (effectiveRunner != null) {
-      for (final row in parsed.rows) {
-        final runner = row.value('RUNNER');
-        if (runner != null &&
-            normalizeRunnerCode(runner) == effectiveRunner &&
-            row.isValid) {
-          validRows++;
-        }
-      }
+    final selectedSheets = <SheetPreview>[];
+    for (final parsed in parsedSheets) {
+      final mappingPreview = parsed.headerMappings
+          .map(
+            (mapping) => HeaderMappingPreview(
+              originalHeader: mapping.originalHeader,
+              location: mapping.location,
+              canonicalField: mapping.canonicalField,
+              kind: mapping.kind.name,
+              confidence: mapping.confidence.name,
+            ),
+          )
+          .toList(growable: false);
+      final ambiguityPreview = parsed.ambiguousMappings
+          .map(
+            (mapping) => AmbiguousHeaderPreview(
+              canonicalField: mapping.canonicalField,
+              originalHeaders: mapping.columns
+                  .map((column) => column.originalHeader)
+                  .toList(growable: false),
+            ),
+          )
+          .toList(growable: false);
+      selectedSheets.add(
+        SheetPreview(
+          sheetName: parsed.sheetName ?? '',
+          headerRowNumber: parsed.headerRowNumber,
+          headerMappings: mappingPreview,
+          ambiguousMappings: ambiguityPreview,
+        ),
+      );
     }
-
-    final mappingPreview = parsed.headerMappings
-        .map(
-          (mapping) => HeaderMappingPreview(
-            originalHeader: mapping.originalHeader,
-            location: mapping.location,
-            canonicalField: mapping.canonicalField,
-            kind: mapping.kind.name,
-            confidence: mapping.confidence.name,
-          ),
-        )
-        .toList(growable: false);
-    final ambiguityPreview = parsed.ambiguousMappings
-        .map(
-          (mapping) => AmbiguousHeaderPreview(
-            canonicalField: mapping.canonicalField,
-            originalHeaders: mapping.columns
-                .map((column) => column.originalHeader)
-                .toList(growable: false),
-          ),
-        )
-        .toList(growable: false);
 
     return ImportPreview(
-      fileName: fileName,
-      sheetName: parsed.sheetName,
-      availableSheets: parsed.availableSheets,
-      headerRowNumber: parsed.headerRowNumber,
-      headerMappings: mappingPreview,
-      ambiguousMappings: ambiguityPreview,
-      totalSourceRows: parsed.rows.length,
-      includedRows: includedRows,
-      excludedRows: excludedRows,
-      invalidRows: invalidRows,
-      validRows: validRows,
-      duplicateRows: duplicateRows,
-      missingRunnerRows: missingRunnerRows,
+      fileName: _cachedFileName ?? '',
+      availableSheets: _decoded!.sheetNames,
+      selectedSheetNames: sheetNames,
+      selectedSheets: selectedSheets,
+      totalSourceRows: allRows.length,
+      includedRows: scope.includedRows,
+      excludedRows: scope.excludedRows,
+      invalidRows: scope.invalidRows,
+      validRows: scope.validRows,
+      duplicateRows: scope.duplicateRowsCount,
+      missingRunnerRows: scope.missingRunnerRows,
       distinctRunnerCodes: distinctRunners.toList()..sort(),
-      runnerCode: effectiveRunner,
+      runnerCode: scope.scopeRunner,
       needsRunnerConfirmation: false,
-      requiresDistributorConfiguration: requiresDistributorConfiguration,
+      requiresDistributorConfiguration: _currentRunnerCode == null,
+    );
+  }
+
+  ImportPreview previewFile({
+    required Uint8List bytes,
+    required String fileName,
+  }) {
+    if (_decoded == null ||
+        !identical(bytes, _cachedBytes) ||
+        fileName != _cachedFileName) {
+      final unsupported = fileName.trim().toLowerCase();
+      if (!unsupported.endsWith('.xlsx')) {
+        throw UnsupportedFileFormatException(fileName);
+      }
+      final decoded = decodeWorkbook(bytes: bytes, fileName: fileName);
+      _cachedBytes = bytes;
+      _cachedFileName = fileName;
+      _decoded = decoded;
+      _selectedSheetNames
+        ..clear()
+        ..addAll(
+          decoded.defaultSheetName == null
+              ? const <String>[]
+              : <String>[decoded.defaultSheetName!],
+        );
+      _manualMappings.clear();
+      _headerOverrides.clear();
+      _parsedCache.clear();
+    }
+
+    final sheetNames = _decoded!.sheetNames
+        .where((name) => _selectedSheetNames.contains(name))
+        .toList(growable: false);
+    final parsedSheets = <ImportParseResult>[
+      for (final sheetName in sheetNames) _parseSheetSync(sheetName),
+    ];
+    final allRows = <SourceCardRow>[
+      for (final parsed in parsedSheets) ...parsed.rows,
+    ];
+    final scope = computeImportScope(
+      rows: allRows,
+      configuredRunner: _currentRunnerCode,
+      totalRows: allRows.length,
+    );
+    final distinctRunners = <String>{};
+    for (final row in allRows) {
+      final runner = row.value('RUNNER');
+      if (runner != null && runner.trim().isNotEmpty) {
+        distinctRunners.add(normalizeRunnerCode(runner));
+      }
+    }
+    final selectedSheets = <SheetPreview>[
+      for (final parsed in parsedSheets)
+        SheetPreview(
+          sheetName: parsed.sheetName ?? '',
+          headerRowNumber: parsed.headerRowNumber,
+          headerMappings: parsed.headerMappings
+              .map(
+                (mapping) => HeaderMappingPreview(
+                  originalHeader: mapping.originalHeader,
+                  location: mapping.location,
+                  canonicalField: mapping.canonicalField,
+                  kind: mapping.kind.name,
+                  confidence: mapping.confidence.name,
+                ),
+              )
+              .toList(growable: false),
+          ambiguousMappings: parsed.ambiguousMappings
+              .map(
+                (mapping) => AmbiguousHeaderPreview(
+                  canonicalField: mapping.canonicalField,
+                  originalHeaders: mapping.columns
+                      .map((column) => column.originalHeader)
+                      .toList(growable: false),
+                ),
+              )
+              .toList(growable: false),
+        ),
+    ];
+    return ImportPreview(
+      fileName: fileName,
+      availableSheets: _decoded!.sheetNames,
+      selectedSheetNames: sheetNames,
+      selectedSheets: selectedSheets,
+      totalSourceRows: allRows.length,
+      includedRows: scope.includedRows,
+      excludedRows: scope.excludedRows,
+      invalidRows: scope.invalidRows,
+      validRows: scope.validRows,
+      duplicateRows: scope.duplicateRowsCount,
+      missingRunnerRows: scope.missingRunnerRows,
+      distinctRunnerCodes: distinctRunners.toList()..sort(),
+      runnerCode: scope.scopeRunner,
+      needsRunnerConfirmation: false,
+      requiresDistributorConfiguration: _currentRunnerCode == null,
+    );
+  }
+
+  ImportParseResult _parseSheetSync(String sheetName) {
+    final key = _parseCacheKey(sheetName);
+    final cached = _parsedCache[key];
+    if (cached != null) return cached;
+    final parsed = parseDecodedTable(
+      workbook: _decoded!,
+      sheetName: sheetName,
+      headerRowNumber: _headerOverrides[sheetName],
+      manualMappings: _manualMappings[sheetName],
+      markDuplicates: false,
+    );
+    _parsedCache[key] = parsed;
+    return parsed;
+  }
+
+  void clearWorkbookCache() {
+    _decoded = null;
+    _cachedBytes = null;
+    _cachedFileName = null;
+    _selectedSheetNames.clear();
+    _manualMappings.clear();
+    _headerOverrides.clear();
+    _parsedCache.clear();
+  }
+
+  Future<ImportParseResult> _ensureParsedForImport(
+    Uint8List bytes,
+    String fileName,
+  ) async {
+    if (_decoded == null ||
+        !identical(bytes, _cachedBytes) ||
+        fileName != _cachedFileName) {
+      await loadWorkbook(bytes: bytes, fileName: fileName);
+    }
+    return Future.value(
+      const ImportParseResult(rows: [], sheetName: null, columnMapping: {}),
     );
   }
 
@@ -223,25 +430,33 @@ class CardImportService implements CardImportRepository {
     required Uint8List bytes,
     required String fileName,
   }) async {
-    final preview = await previewFile(bytes: bytes, fileName: fileName);
+    await _ensureParsedForImport(bytes, fileName);
+    final preview = await buildPreview();
     if (!preview.canCommit) {
-      throw ImportBlockedException(
-        preview.requiresDistributorConfiguration
-            ? 'Distributor code must be configured in Settings before importing.'
-            : 'The import contains blocking mapping or validation issues.',
+      throw const ImportBlockedException(
+        'The import contains blocking mapping or validation issues.',
       );
     }
-    final request = _ExcelParseRequest(
-      bytes: bytes,
-      fileName: fileName,
-      sheetName: _selectedSheetName,
-      headerRowNumber: _headerRowNumber,
-      manualMappings: _manualMappings,
+
+    final parsedSheets = <ImportParseResult>[];
+    for (final sheetName in preview.selectedSheetNames) {
+      parsedSheets.add(await _parseSheet(sheetName));
+    }
+    final allRows = <SourceCardRow>[
+      for (final parsed in parsedSheets) ...parsed.rows,
+    ];
+    final configuredRunner = _currentRunnerCode;
+    final scope = await _runner(
+      _computeImportScopeJob(allRows, configuredRunner),
     );
-    final cacheKey = _parsedCacheKey(fileName: fileName, bytes: bytes);
-    final parsed = cacheKey == _lastParsedCacheKey && _lastParsed != null
-        ? _lastParsed!
-        : await compute(_parseExcelInIsolate, request);
+
+    final joinedSheetName = preview.selectedSheetNames.join(' | ');
+    final columnMappingJson = preview.selectedSheetNames.length == 1
+        ? jsonEncode(parsedSheets.single.columnMapping)
+        : jsonEncode({
+            for (final parsed in parsedSheets)
+              parsed.sheetName ?? '': parsed.columnMapping,
+          });
 
     final transaction = _db.transaction(() async {
       final batchId = await _db
@@ -249,38 +464,96 @@ class CardImportService implements CardImportRepository {
           .insert(
             ImportBatchesCompanion.insert(
               sourceFileName: Value(fileName),
-              sheetName: Value(parsed.sheetName),
-              runnerCode: Value(_currentRunnerCode),
+              sheetName: Value(joinedSheetName),
+              runnerCode: Value(preview.runnerCode),
               sheetKind: ImportSheetKind.cards,
               status: ImportBatchStatus.inProgress,
-              columnMappingJson: Value(jsonEncode(parsed.columnMapping)),
+              columnMappingJson: Value(columnMappingJson),
+              totalRows: Value(preview.totalSourceRows),
+              invalidRows: Value(preview.invalidRows),
+              duplicateRows: Value(preview.duplicateRows),
             ),
           );
 
+      final validZips = scope.inScopeRows
+          .where(
+            (row) =>
+                row.isValid &&
+                !scope.duplicateRows.contains(row) &&
+                row.normalizedZip5 != null &&
+                _isValidZip5(row.normalizedZip5!),
+          )
+          .map((row) => row.normalizedZip5!)
+          .toSet()
+          .toList(growable: false);
+      final existingCards = await _loadExistingCards(validZips);
       var validRows = 0;
       var invalidRows = 0;
       var duplicateRows = 0;
       var newCards = 0;
       var changedCards = 0;
       var unchangedCards = 0;
-      var excludedRows = 0;
       final presentZip5 = <String>{};
+      final snapshotCompanions = <CardSourceSnapshotsCompanion>[];
 
-      for (final row in parsed.rows) {
-        final runner = row.value('RUNNER');
-        if (_currentRunnerCode == null ||
-            runner == null ||
-            normalizeRunnerCode(runner) != _currentRunnerCode) {
-          excludedRows++;
-          continue;
-        }
+      final rowsToPersist = <SourceCardRow>[
+        ...scope.inScopeRows,
+        ...scope.emptyRunnerRows,
+      ];
+      for (final row in rowsToPersist) {
+        final isDuplicate = scope.duplicateRows.contains(row);
         final normalizedZip5 = row.normalizedZip5;
-        if (normalizedZip5 != null && _isValidZip5(normalizedZip5)) {
+        if (normalizedZip5 != null &&
+            _isValidZip5(normalizedZip5) &&
+            !isDuplicate) {
           presentZip5.add(normalizedZip5);
         }
-        if (row.isDuplicate) duplicateRows++;
-        row.isValid ? validRows++ : invalidRows++;
+        if (isDuplicate) duplicateRows++;
 
+        if (row.isValid && !isDuplicate) {
+          validRows++;
+        } else {
+          invalidRows++;
+        }
+
+        int? cardId;
+        if (normalizedZip5 != null &&
+            existingCards.containsKey(normalizedZip5)) {
+          cardId = existingCards[normalizedZip5]!.id;
+        }
+        if (row.isValid && !isDuplicate && normalizedZip5 != null) {
+          final existing = existingCards[normalizedZip5];
+          if (existing == null) {
+            cardId = await _insertCard(row, batchId);
+            existingCards[normalizedZip5] = await _loadCard(cardId);
+            newCards++;
+          } else {
+            final hasCompanyChange = _hasCompanyChange(existing, row);
+            final wasMissing =
+                existing.isMissingFromLatestSnapshot ||
+                existing.custodyStatus == CustodyStatus.notInLatestFile;
+            await _updateCard(existing, row, batchId);
+            if (hasCompanyChange ||
+                existing.origin == CardOrigin.manual ||
+                wasMissing) {
+              changedCards++;
+            } else {
+              unchangedCards++;
+            }
+          }
+        }
+
+        final codes = isDuplicate
+            ? row.issueCodesJsonWith(
+                additionalCodes: const [ImportIssueCode.duplicateZip5],
+              )
+            : row.issueCodesJson;
+        final duplicateMessage = isDuplicate
+            ? 'Duplicate ZIP5 $normalizedZip5 in imported file${row.sheetName == null ? '' : ' (sheet: ${row.sheetName})'}'
+            : null;
+        final messages = duplicateMessage == null
+            ? row.issueMessagesJson
+            : row.issueMessagesJsonWith(additionalMessages: [duplicateMessage]);
         final importRowId = await _db
             .into(_db.importRows)
             .insert(
@@ -288,63 +561,38 @@ class CardImportService implements CardImportRepository {
                 batchId: batchId,
                 rowNumber: row.rowNumber,
                 zip5Raw: Value(row.zip5Raw),
-                normalizedZip5: Value(row.normalizedZip5),
+                normalizedZip5: Value(normalizedZip5),
                 rawJson: row.rawJson,
                 unknownColumnsJson: Value(row.unknownColumnsJson),
-                isValid: row.isValid,
-                issueCodesJson: Value(row.issueCodesJson),
-                issueMessagesJson: Value(row.issueMessagesJson),
+                isValid: row.isValid && !isDuplicate,
+                issueCodesJson: Value(codes),
+                issueMessagesJson: Value(messages),
+                cardId: cardId == null ? const Value.absent() : Value(cardId),
               ),
             );
 
-        if (!row.isValid || normalizedZip5 == null) {
-          if (normalizedZip5 != null && _isValidZip5(normalizedZip5)) {
-            final matched =
-                await (_db.select(_db.cards)..where(
-                      (card) => card.normalizedZip5.equals(normalizedZip5),
-                    ))
-                    .getSingleOrNull();
-            if (matched != null) {
-              await _linkImportRow(importRowId, matched.id);
-              await _recordCardSeen(matched, batchId);
-            }
-          }
-          continue;
+        if (row.isValid && !isDuplicate && cardId != null) {
+          snapshotCompanions.add(
+            CardSourceSnapshotsCompanion.insert(
+              cardId: cardId,
+              importBatchId: batchId,
+              importRowId: importRowId,
+              rawJson: row.rawJson,
+              unknownColumnsJson: Value(row.unknownColumnsJson),
+            ),
+          );
         }
+      }
 
-        final existing =
-            await (_db.select(_db.cards)
-                  ..where((card) => card.normalizedZip5.equals(normalizedZip5)))
-                .getSingleOrNull();
-
-        if (existing == null) {
-          final cardId = await _insertCard(row, batchId);
-          newCards++;
-          await _linkImportRow(importRowId, cardId);
-          await _snapshot(row, batchId, importRowId, cardId);
-          continue;
-        }
-
-        final hasCompanyChange = _hasCompanyChange(existing, row);
-        final wasMissing =
-            existing.isMissingFromLatestSnapshot ||
-            existing.custodyStatus == CustodyStatus.notInLatestFile;
-        await _updateCard(existing, row, batchId);
-        if (hasCompanyChange ||
-            existing.origin == CardOrigin.manual ||
-            wasMissing) {
-          changedCards++;
-        } else {
-          unchangedCards++;
-        }
-
-        await _linkImportRow(importRowId, existing.id);
-        await _snapshot(row, batchId, importRowId, existing.id);
+      if (snapshotCompanions.isNotEmpty) {
+        await _db.batch((batch) {
+          batch.insertAll(_db.cardSourceSnapshots, snapshotCompanions);
+        });
       }
 
       final missingCount = await _markCardsMissingFromLatestFile(
         presentZip5,
-        _currentRunnerCode!,
+        preview.runnerCode!,
       );
 
       await (_db.update(
@@ -352,7 +600,6 @@ class CardImportService implements CardImportRepository {
       )..where((batch) => batch.id.equals(batchId))).write(
         ImportBatchesCompanion(
           status: const Value(ImportBatchStatus.completed),
-          totalRows: Value(parsed.rows.length),
           validRows: Value(validRows),
           invalidRows: Value(invalidRows),
           duplicateRows: Value(duplicateRows),
@@ -366,7 +613,7 @@ class CardImportService implements CardImportRepository {
 
       return ImportCommitSummary(
         batchId: batchId,
-        totalRows: parsed.rows.length,
+        totalRows: preview.totalSourceRows,
         validRows: validRows,
         invalidRows: invalidRows,
         duplicateRows: duplicateRows,
@@ -374,21 +621,50 @@ class CardImportService implements CardImportRepository {
         changedCards: changedCards,
         unchangedCards: unchangedCards,
         notInLatestFile: missingCount,
-        excludedRows: excludedRows,
+        excludedRows: preview.excludedRows,
         skippedRows: invalidRows,
-        currentRunnerCode: _currentRunnerCode,
+        currentRunnerCode: preview.runnerCode,
         sourceFileName: fileName,
-        sheetName: parsed.sheetName,
+        sheetName: joinedSheetName,
       );
     });
-    return transaction.catchError((Object error, StackTrace stackTrace) {
-      _logger?.error(
-        'Excel import transaction failed',
-        error: error,
-        stackTrace: stackTrace,
-      );
-      Error.throwWithStackTrace(error, stackTrace);
-    });
+
+    final summary = await transaction;
+    clearWorkbookCache();
+    return summary;
+  }
+
+  List<String> get _validScopeZips => const [];
+
+  List<String> get validRows => _validScopeZips;
+
+  List<String> get scopeValidRows {
+    return _validScopeZips;
+  }
+
+  Future<Map<String, Card>> _loadExistingCards(
+    List<String> normalizedZips,
+  ) async {
+    final result = <String, Card>{};
+    for (var start = 0; start < normalizedZips.length; start += 500) {
+      final end = start + 500 > normalizedZips.length
+          ? normalizedZips.length
+          : start + 500;
+      final chunk = normalizedZips.sublist(start, end);
+      final cards = await (_db.select(
+        _db.cards,
+      )..where((card) => card.normalizedZip5.isIn(chunk))).get();
+      for (final card in cards) {
+        result[card.normalizedZip5] = card;
+      }
+    }
+    return result;
+  }
+
+  Future<Card> _loadCard(int id) async {
+    return (_db.select(
+      _db.cards,
+    )..where((card) => card.id.equals(id))).getSingle();
   }
 
   Future<int> _insertCard(SourceCardRow row, int batchId) {
@@ -497,35 +773,9 @@ class CardImportService implements CardImportRepository {
       lastImportBatchId: Value(batchId),
       updatedAt: Value(DateTime.now()),
     );
-
     await (_db.update(
       _db.cards,
     )..where((card) => card.id.equals(existing.id))).write(companion);
-  }
-
-  Future<void> _linkImportRow(int importRowId, int cardId) {
-    return (_db.update(_db.importRows)
-          ..where((row) => row.id.equals(importRowId)))
-        .write(ImportRowsCompanion(cardId: Value(cardId)));
-  }
-
-  Future<void> _snapshot(
-    SourceCardRow row,
-    int batchId,
-    int importRowId,
-    int cardId,
-  ) {
-    return _db
-        .into(_db.cardSourceSnapshots)
-        .insert(
-          CardSourceSnapshotsCompanion.insert(
-            cardId: cardId,
-            importBatchId: batchId,
-            importRowId: importRowId,
-            rawJson: row.rawJson,
-            unknownColumnsJson: Value(row.unknownColumnsJson),
-          ),
-        );
   }
 
   Future<int> _markCardsMissingFromLatestFile(
@@ -535,62 +785,41 @@ class CardImportService implements CardImportRepository {
     final activeCards =
         await (_db.select(_db.cards)..where(
               (card) =>
-                  card.origin.equalsValue(CardOrigin.imported) &
-                  card.custodyStatus.isInValues([
-                    CustodyStatus.inCustody,
-                    CustodyStatus.notInLatestFile,
-                  ]),
+                  card.origin.isNotValue(CardOrigin.manual.name) &
+                  card.custodyStatus.equalsValue(CustodyStatus.inCustody),
             ))
             .get();
+    final idsToMark = <int>[];
     var count = 0;
-
     for (final card in activeCards) {
       if (card.runnerRaw == null ||
           normalizeRunnerCode(card.runnerRaw!) != runnerCode) {
         continue;
       }
       final isMissing = !presentZip5.contains(card.normalizedZip5);
-      if (card.isMissingFromLatestSnapshot != isMissing ||
-          card.custodyStatus == CustodyStatus.notInLatestFile) {
-        await (_db.update(
-          _db.cards,
-        )..where((row) => row.id.equals(card.id))).write(
-          CardsCompanion(
-            custodyStatus: card.custodyStatus == CustodyStatus.notInLatestFile
-                ? const Value(CustodyStatus.inCustody)
-                : const Value.absent(),
-            isMissingFromLatestSnapshot: Value(isMissing),
-            updatedAt: Value(DateTime.now()),
-          ),
-        );
+      if (isMissing) {
+        idsToMark.add(card.id);
+        count++;
       }
-      if (isMissing) count++;
     }
-
+    for (var start = 0; start < idsToMark.length; start += 500) {
+      final end = start + 500 > idsToMark.length
+          ? idsToMark.length
+          : start + 500;
+      await (_db.update(
+        _db.cards,
+      )..where((card) => card.id.isIn(idsToMark.sublist(start, end)))).write(
+        CardsCompanion(
+          custodyStatus: const Value(CustodyStatus.inCustody),
+          isMissingFromLatestSnapshot: const Value(true),
+          updatedAt: Value(DateTime.now()),
+        ),
+      );
+    }
     return count;
   }
 
   bool _isValidZip5(String value) => RegExp(r'^[A-Z0-9]{5}$').hasMatch(value);
-
-  Future<void> _recordCardSeen(Card existing, int batchId) async {
-    if (existing.lastImportBatchId == batchId &&
-        !existing.isMissingFromLatestSnapshot &&
-        existing.custodyStatus != CustodyStatus.notInLatestFile) {
-      return;
-    }
-    await (_db.update(
-      _db.cards,
-    )..where((card) => card.id.equals(existing.id))).write(
-      CardsCompanion(
-        custodyStatus: existing.custodyStatus == CustodyStatus.notInLatestFile
-            ? const Value(CustodyStatus.inCustody)
-            : const Value.absent(),
-        isMissingFromLatestSnapshot: const Value(false),
-        lastImportBatchId: Value(batchId),
-        updatedAt: Value(DateTime.now()),
-      ),
-    );
-  }
 
   Value<String?> _nullableRawUpdate(String? existing, String? incoming) {
     if (incoming == null) return const Value.absent();
@@ -605,41 +834,36 @@ class CardImportService implements CardImportRepository {
   }
 
   bool _hasCompanyChange(Card existing, SourceCardRow row) {
-    final incomingIssue = row.value('ISSUE');
-    final incomingIssueText = row.value('ISSUETXT');
-    final incomingAddress = row.value('ADDRESS');
-    final incomingRunner = row.value('RUNNER');
-    final incomingName = row.value('NAME');
-    final incomingSorResult = row.value('SorResult');
-    final incomingSorDate = row.value('SorDate');
-    final incomingCcResult = row.value('CcResult');
-    final incomingCcApp = row.value('CcApp');
-    final incomingIssueType = row.value('IssueType');
-    final incomingReceiving = row.value('Receiving');
-    final incomingFirstDay = row.value('FirstDay');
-    final incomingFinal = row.value('Final');
-    final incomingFinalGov = row.value('FinalGov');
-
-    return (incomingIssue != null && existing.issueRaw != incomingIssue) ||
-        (incomingIssueText != null &&
-            existing.issueTextRaw != incomingIssueText) ||
-        (existing.companyAddressRaw == null && incomingAddress != null) ||
-        (incomingRunner != null && existing.runnerRaw != incomingRunner) ||
-        (incomingName != null && existing.customerNameRaw != incomingName) ||
-        (incomingSorResult != null &&
-            existing.sorResultRaw != incomingSorResult) ||
-        (incomingSorDate != null && existing.sorDateRaw != incomingSorDate) ||
-        (incomingCcResult != null &&
-            existing.ccResultRaw != incomingCcResult) ||
-        (incomingCcApp != null && existing.ccAppRaw != incomingCcApp) ||
-        (incomingIssueType != null &&
-            existing.issueTypeRaw != incomingIssueType) ||
-        (incomingReceiving != null &&
-            existing.receivingRaw != incomingReceiving) ||
-        (incomingFirstDay != null &&
-            existing.firstDayRaw != incomingFirstDay) ||
-        (incomingFinal != null && existing.finalRaw != incomingFinal) ||
-        (incomingFinalGov != null && existing.finalGovRaw != incomingFinalGov);
+    final incoming = <String?>[
+      row.value('ISSUE'),
+      row.value('ISSUETXT'),
+      row.value('ADDRESS'),
+      row.value('RUNNER'),
+      row.value('NAME'),
+      row.value('SorResult'),
+      row.value('SorDate'),
+      row.value('CcResult'),
+      row.value('CcApp'),
+      row.value('IssueType'),
+      row.value('Receiving'),
+      row.value('FirstDay'),
+      row.value('Final'),
+      row.value('FinalGov'),
+    ];
+    return (incoming[0] != null && existing.issueRaw != incoming[0]) ||
+        (incoming[1] != null && existing.issueTextRaw != incoming[1]) ||
+        (existing.companyAddressRaw == null && incoming[2] != null) ||
+        (incoming[3] != null && existing.runnerRaw != incoming[3]) ||
+        (incoming[4] != null && existing.customerNameRaw != incoming[4]) ||
+        (incoming[5] != null && existing.sorResultRaw != incoming[5]) ||
+        (incoming[6] != null && existing.sorDateRaw != incoming[6]) ||
+        (incoming[7] != null && existing.ccResultRaw != incoming[7]) ||
+        (incoming[8] != null && existing.ccAppRaw != incoming[8]) ||
+        (incoming[9] != null && existing.issueTypeRaw != incoming[9]) ||
+        (incoming[10] != null && existing.receivingRaw != incoming[10]) ||
+        (incoming[11] != null && existing.firstDayRaw != incoming[11]) ||
+        (incoming[12] != null && existing.finalRaw != incoming[12]) ||
+        (incoming[13] != null && existing.finalGovRaw != incoming[13]);
   }
 }
 

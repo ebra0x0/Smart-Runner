@@ -24,14 +24,41 @@ class AmbiguousHeaderPreview {
   final List<String> originalHeaders;
 }
 
-class ImportPreview {
-  const ImportPreview({
-    required this.fileName,
+class SheetPreview {
+  const SheetPreview({
     required this.sheetName,
-    required this.availableSheets,
     required this.headerRowNumber,
     required this.headerMappings,
     required this.ambiguousMappings,
+  });
+
+  final String sheetName;
+  final int? headerRowNumber;
+  final List<HeaderMappingPreview> headerMappings;
+  final List<AmbiguousHeaderPreview> ambiguousMappings;
+
+  bool get hasRequiredMappings =>
+      !ambiguousMappings.any(
+        (mapping) =>
+            mapping.canonicalField == 'ZIP5' ||
+            mapping.canonicalField == 'RUNNER',
+      ) &&
+      headerMappings.any(
+        (mapping) =>
+            mapping.canonicalField == 'ZIP5' && mapping.kind != 'unknown',
+      ) &&
+      headerMappings.any(
+        (mapping) =>
+            mapping.canonicalField == 'RUNNER' && mapping.kind != 'unknown',
+      );
+}
+
+class ImportPreview {
+  const ImportPreview({
+    required this.fileName,
+    required this.availableSheets,
+    required this.selectedSheetNames,
+    required this.selectedSheets,
     required this.totalSourceRows,
     required this.includedRows,
     required this.excludedRows,
@@ -46,11 +73,9 @@ class ImportPreview {
   });
 
   final String fileName;
-  final String? sheetName;
   final List<String> availableSheets;
-  final int? headerRowNumber;
-  final List<HeaderMappingPreview> headerMappings;
-  final List<AmbiguousHeaderPreview> ambiguousMappings;
+  final List<String> selectedSheetNames;
+  final List<SheetPreview> selectedSheets;
   final int totalSourceRows;
   final int includedRows;
   final int excludedRows;
@@ -67,22 +92,16 @@ class ImportPreview {
       runnerCode != null &&
       !requiresDistributorConfiguration &&
       !needsRunnerConfirmation &&
-      ambiguousMappings
-          .where(
-            (mapping) =>
-                mapping.canonicalField == 'ZIP5' ||
-                mapping.canonicalField == 'RUNNER',
-          )
-          .isEmpty &&
-      headerMappings.any(
-        (mapping) =>
-            mapping.canonicalField == 'ZIP5' && mapping.kind != 'unknown',
-      ) &&
-      headerMappings.any(
-        (mapping) =>
-            mapping.canonicalField == 'RUNNER' && mapping.kind != 'unknown',
-      );
+      selectedSheets.isNotEmpty &&
+      selectedSheets.every((sheet) => sheet.hasRequiredMappings);
 
   bool get hasInvalidRows => invalidRows > 0;
-  bool get hasAmbiguities => ambiguousMappings.isNotEmpty;
+  bool get hasAmbiguities =>
+      selectedSheets.any((sheet) => sheet.ambiguousMappings.isNotEmpty);
+
+  String? get sheetName =>
+      selectedSheetNames.length == 1 ? selectedSheetNames.single : null;
+
+  List<HeaderMappingPreview> get headerMappings =>
+      selectedSheets.isEmpty ? const [] : selectedSheets.first.headerMappings;
 }

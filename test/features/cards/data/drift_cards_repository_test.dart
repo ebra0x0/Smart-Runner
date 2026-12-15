@@ -456,6 +456,7 @@ void main() {
       final importer = CardImportService(
         database: db,
         currentRunnerCode: 'X25',
+        runner: <T>(T Function() computation) async => computation(),
       );
       const header = ['ZIP5', 'RUNNER', 'NAME', 'ADDRESS', 'SorResult'];
 

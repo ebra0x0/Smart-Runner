@@ -133,11 +133,76 @@ class WorkbookParseResult {
   final ImportParseResult selected;
 }
 
+class DecodedWorkbook {
+  const DecodedWorkbook({
+    required this.sheetNames,
+    required this.defaultSheetName,
+    required this.sheets,
+  });
+
+  final List<String> sheetNames;
+  final String? defaultSheetName;
+  final Map<String, List<List<String>>> sheets;
+}
+
+DecodedWorkbook decodeWorkbook({
+  required Uint8List bytes,
+  required String fileName,
+}) {
+  final lowerName = fileName.trim().toLowerCase();
+  if (!lowerName.endsWith('.xlsx')) {
+    throw UnsupportedFileFormatException(fileName);
+  }
+  final workbook = xlsx.Excel.decodeBytes(bytes);
+  final sheetNames = workbook.tables.keys.toList(growable: false);
+  final sheets = <String, List<List<String>>>{};
+  for (final entry in workbook.tables.entries) {
+    sheets[entry.key] = entry.value.rows
+        .map(
+          (row) => row
+              .map(
+                (cell) => const ExcelImportParser()._cellToRawText(cell?.value),
+              )
+              .toList(growable: false),
+        )
+        .toList(growable: false);
+  }
+  final defaultSheet = workbook.getDefaultSheet();
+  return DecodedWorkbook(
+    sheetNames: sheetNames,
+    defaultSheetName: defaultSheet != null && sheets.containsKey(defaultSheet)
+        ? defaultSheet
+        : sheetNames.isEmpty
+        ? null
+        : sheetNames.first,
+    sheets: sheets,
+  );
+}
+
+ImportParseResult parseDecodedTable({
+  required DecodedWorkbook workbook,
+  required String sheetName,
+  int? headerRowNumber,
+  Map<int, String?>? manualMappings,
+  bool markDuplicates = false,
+}) {
+  final rows = workbook.sheets[sheetName] ?? const <List<String>>[];
+  return const ExcelImportParser()._parseTable(
+    rows: rows,
+    sheetName: sheetName,
+    availableSheets: workbook.sheetNames,
+    headerRowNumber: headerRowNumber,
+    manualMappings: manualMappings,
+    markDuplicates: markDuplicates,
+  );
+}
+
 class SourceCardRow {
   SourceCardRow({
     required this.rowNumber,
     required this.raw,
     required this.unknownColumns,
+    this.sheetName,
   }) {
     final rawZip = value('ZIP5');
     zip5Raw = rawZip;
@@ -175,6 +240,7 @@ class SourceCardRow {
   }
 
   final int rowNumber;
+  final String? sheetName;
   final Map<String, String> raw;
   final Map<String, String> unknownColumns;
   final List<ImportIssueCode> issueCodes = [];
@@ -302,9 +368,28 @@ class SourceCardRow {
 
   String get rawJson => jsonEncode(raw);
   String get unknownColumnsJson => jsonEncode(unknownColumns);
-  String get issueCodesJson =>
+  String get issueCodesJsonString =>
       jsonEncode(issueCodes.map((code) => code.name).toList());
-  String get issueMessagesJson => jsonEncode(issueMessages);
+  String get issueMessagesJsonString => jsonEncode(issueMessages);
+  String get issueCodesJson => issueCodesJsonString;
+  String get issueMessagesJson => issueMessagesJsonString;
+
+  String issueCodesJsonWith({
+    Iterable<ImportIssueCode> additionalCodes = const [],
+  }) {
+    return jsonEncode(
+      <ImportIssueCode>{
+        ...issueCodes,
+        ...additionalCodes,
+      }.map((code) => code.name).toList(),
+    );
+  }
+
+  String issueMessagesJsonWith({
+    Iterable<String> additionalMessages = const [],
+  }) {
+    return jsonEncode([...issueMessages, ...additionalMessages]);
+  }
 }
 
 class ExcelImportParser {
@@ -316,6 +401,7 @@ class ExcelImportParser {
     String? sheetName,
     int? headerRowNumber,
     Map<int, String?>? manualMappings,
+    bool markDuplicates = true,
   }) {
     final lowerName = fileName.trim().toLowerCase();
     if (!lowerName.endsWith('.xlsx')) {
@@ -349,6 +435,7 @@ class ExcelImportParser {
       availableSheets: availableSheets,
       headerRowNumber: headerRowNumber,
       manualMappings: manualMappings,
+      markDuplicates: markDuplicates,
     );
   }
 
@@ -423,6 +510,7 @@ class ExcelImportParser {
     required List<String> availableSheets,
     int? headerRowNumber,
     Map<int, String?>? manualMappings,
+    bool markDuplicates = true,
   }) {
     if (rows.isEmpty) {
       return ImportParseResult(
@@ -467,11 +555,16 @@ class ExcelImportParser {
       }
 
       parsed.add(
-        SourceCardRow(rowNumber: index + 1, raw: raw, unknownColumns: unknown),
+        SourceCardRow(
+          rowNumber: index + 1,
+          raw: raw,
+          unknownColumns: unknown,
+          sheetName: sheetName,
+        ),
       );
     }
 
-    _markDuplicates(parsed);
+    if (markDuplicates) _markDuplicates(parsed);
 
     return ImportParseResult(
       rows: parsed,

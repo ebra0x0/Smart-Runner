@@ -1,20 +1,29 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:drift/native.dart';
 import 'package:get_it/get_it.dart';
 import 'package:go_router/go_router.dart';
 import 'package:smart_runner/app/config/app_config.dart';
 import 'package:smart_runner/app/di/injection.dart';
 import 'package:smart_runner/app/error/app_error_handler.dart';
 import 'package:smart_runner/core/logging/app_logger.dart';
+import 'package:smart_runner/core/database/app_database.dart';
 import 'package:smart_runner/features/excel_import/data/card_import_service.dart';
 import 'package:smart_runner/features/settings/presentation/cubit/app_preferences_cubit.dart';
 
 import '../../helpers/test_helpers.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   late GetIt getIt;
 
-  setUp(() => getIt = GetIt.asNewInstance());
-  tearDown(() => getIt.reset());
+  setUp(() {
+    getIt = GetIt.asNewInstance();
+    getIt.registerSingleton<AppDatabase>(AppDatabase(NativeDatabase.memory()));
+  });
+  tearDown(() async {
+    await getIt<AppDatabase>().close();
+    await getIt.reset();
+  });
 
   test('registers the foundation dependencies', () {
     configureDependencies(getIt, testConfig);

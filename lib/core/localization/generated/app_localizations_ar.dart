@@ -134,19 +134,24 @@ class AppLocalizationsAr extends AppLocalizations {
   String get importConfirmRunner => 'تأكيد الموزع';
 
   @override
-  String get importTotalRows => 'إجمالي صفوف الملف';
+  String get importTotalRows => 'إجمالي الكروت';
 
   @override
-  String get importIncludedRows => 'الصفوف المضمَّنة';
-
-  @override
-  String get importExcludedRows => 'الصفوف المستبعدة';
-
-  @override
-  String get importValidRows => 'صفوف صالحة';
+  String get importIncludedRows => 'كروتك';
 
   @override
   String get importInvalidRows => 'صفوف غير صالحة';
+
+  @override
+  String get importSheetsTitle => 'الشيتات المراد استيرادها';
+
+  @override
+  String get importSheetMissingRequired =>
+      'يجب ربط عمودي ZIP5 و RUNNER في هذا الشيت، أو ألغِ اختياره.';
+
+  @override
+  String get importSheetDuplicateNote =>
+      'تم العثور على كروت مكررة. إذا كانت موجودة في أكثر من شيت مختار، ألغِ اختيار أحد الشيتات أو استبعد هذه الصفوف.';
 
   @override
   String get importDuplicateRows => 'السجلات المكررة';

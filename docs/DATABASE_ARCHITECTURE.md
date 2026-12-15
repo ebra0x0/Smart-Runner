@@ -119,6 +119,11 @@ the first imported company address. Missing runner-owned cards retain their
 custody state and receive a separate snapshot-missing marker; no official
 lifecycle transition is applied.
 
+The batch sheet name joins selected sheet names with ` | `. The column-mapping
+JSON is flat for one sheet and keyed by sheet name for multiple sheets. No
+database schema or migration is added. Commits preload cards for normalized
+ZIP5 values, batch insert source snapshots, and run chunked missing-card updates.
+
 ## Task 6 local communication data
 
 Schema version 2 adds the `FollowUps` table. Reminders reference `Cards.cardId`,

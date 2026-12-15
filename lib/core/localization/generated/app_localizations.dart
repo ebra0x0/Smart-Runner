@@ -338,32 +338,38 @@ abstract class AppLocalizations {
   /// No description provided for @importTotalRows.
   ///
   /// In en, this message translates to:
-  /// **'Total source rows'**
+  /// **'Total cards'**
   String get importTotalRows;
 
   /// No description provided for @importIncludedRows.
   ///
   /// In en, this message translates to:
-  /// **'Included rows'**
+  /// **'Your cards'**
   String get importIncludedRows;
-
-  /// No description provided for @importExcludedRows.
-  ///
-  /// In en, this message translates to:
-  /// **'Excluded rows'**
-  String get importExcludedRows;
-
-  /// No description provided for @importValidRows.
-  ///
-  /// In en, this message translates to:
-  /// **'Valid rows'**
-  String get importValidRows;
 
   /// No description provided for @importInvalidRows.
   ///
   /// In en, this message translates to:
   /// **'Invalid rows'**
   String get importInvalidRows;
+
+  /// No description provided for @importSheetsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sheets to import'**
+  String get importSheetsTitle;
+
+  /// No description provided for @importSheetMissingRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'The ZIP5 and RUNNER columns must be mapped in this sheet, or deselect it.'**
+  String get importSheetMissingRequired;
+
+  /// No description provided for @importSheetDuplicateNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Duplicate cards were found. If they appear in more than one selected sheet, deselect one of the sheets or exclude these rows.'**
+  String get importSheetDuplicateNote;
 
   /// No description provided for @importDuplicateRows.
   ///

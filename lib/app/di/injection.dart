@@ -27,11 +27,13 @@ void registerCoreDependencies(GetIt getIt, AppConfig config) {
     ..registerSingleton<AppConfig>(config)
     ..registerSingleton<AppLogger>(
       DeveloperLogger(isProduction: config.isProduction),
-    )
-    ..registerLazySingleton<AppDatabase>(
+    );
+  if (!getIt.isRegistered<AppDatabase>()) {
+    getIt.registerLazySingleton<AppDatabase>(
       AppDatabase.new,
       dispose: (database) => database.close(),
     );
+  }
 }
 
 void registerAppDependencies(GetIt getIt) {

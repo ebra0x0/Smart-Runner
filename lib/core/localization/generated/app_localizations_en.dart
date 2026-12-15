@@ -133,19 +133,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get importConfirmRunner => 'Confirm runner';
 
   @override
-  String get importTotalRows => 'Total source rows';
+  String get importTotalRows => 'Total cards';
 
   @override
-  String get importIncludedRows => 'Included rows';
-
-  @override
-  String get importExcludedRows => 'Excluded rows';
-
-  @override
-  String get importValidRows => 'Valid rows';
+  String get importIncludedRows => 'Your cards';
 
   @override
   String get importInvalidRows => 'Invalid rows';
+
+  @override
+  String get importSheetsTitle => 'Sheets to import';
+
+  @override
+  String get importSheetMissingRequired =>
+      'The ZIP5 and RUNNER columns must be mapped in this sheet, or deselect it.';
+
+  @override
+  String get importSheetDuplicateNote =>
+      'Duplicate cards were found. If they appear in more than one selected sheet, deselect one of the sheets or exclude these rows.';
 
   @override
   String get importDuplicateRows => 'Duplicate records';
