@@ -389,6 +389,18 @@ abstract class AppLocalizations {
   /// **'Header row'**
   String get importHeaderRow;
 
+  /// No description provided for @importHeaderManual.
+  ///
+  /// In en, this message translates to:
+  /// **'Header row manually selected'**
+  String get importHeaderManual;
+
+  /// No description provided for @importHeaderApply.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply'**
+  String get importHeaderApply;
+
   /// No description provided for @importHeaderDetected.
   ///
   /// In en, this message translates to:

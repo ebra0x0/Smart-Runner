@@ -162,6 +162,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get importHeaderRow => 'Header row';
 
   @override
+  String get importHeaderManual => 'Header row manually selected';
+
+  @override
+  String get importHeaderApply => 'Apply';
+
+  @override
   String get importHeaderDetected => 'Header row detected automatically';
 
   @override

@@ -49,6 +49,8 @@
   "importDuplicateRows": "السجلات المكررة",
   "importHeaderMapping": "ربط الأعمدة",
   "importHeaderRow": "صف العناوين",
+  "importHeaderManual": "تم اختيار صف العناوين يدويًا",
+  "importHeaderApply": "تطبيق",
   "importHeaderDetected": "تم اكتشاف صف العناوين تلقائيًا",
   "importHeaderFallback": "تعذّر اكتشاف صف العناوين بثقة؛ يرجى اختياره",
   "importHeaderRowInvalid": "أدخل رقم صف إكسيل رقميًا",

@@ -6,7 +6,11 @@ import 'package:drift/native.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_runner/core/database/app_database.dart'
-    show AppDatabase, CardsCompanion, LocalAddressesCompanion;
+    show
+        AppDatabase,
+        AppSettingsCompanion,
+        CardsCompanion,
+        LocalAddressesCompanion;
 import 'package:smart_runner/core/database/enums/database_enums.dart';
 import 'package:smart_runner/features/excel_import/data/excel_import_parser.dart';
 import 'package:smart_runner/features/excel_import/data/card_import_service.dart';
@@ -376,6 +380,46 @@ void main() {
       expect(cardA.localNotes, 'Local note');
       expect(cardA.finalRaw, '14/01/2027');
       expect(cardA.sorDateRaw, '03/12/2026 05:25');
+    },
+  );
+
+  test(
+    'changing or invalidating configured runner replaces cached runner',
+    () async {
+      final database = AppDatabase(NativeDatabase.memory());
+      addTearDown(database.close);
+      final settings = DriftAppSettingsRepository(database: database);
+      await settings.saveDistributorCode('X25');
+      final service = CardImportService(
+        database: database,
+        settingsRepository: settings,
+        runner: synchronousRunner,
+      );
+
+      await service.loadWorkbook(
+        fileName: 'configured.xlsx',
+        bytes: workbookBytes([
+          ['ZIP5', 'RUNNER', 'NAME'],
+          ['AAAAA', 'X25', 'Included'],
+        ]),
+      );
+      expect((await service.buildPreview()).runnerCode, 'X25');
+
+      await settings.saveDistributorCode('X50');
+      expect((await service.buildPreview()).runnerCode, 'X50');
+
+      await database
+          .into(database.appSettings)
+          .insertOnConflictUpdate(
+            AppSettingsCompanion.insert(
+              key: 'distributor_code',
+              value: 'INVALID',
+              updatedAt: Value(DateTime.now()),
+            ),
+          );
+      final preview = await service.buildPreview();
+      expect(preview.runnerCode, isNull);
+      expect(preview.requiresDistributorConfiguration, isTrue);
     },
   );
 
@@ -805,6 +849,44 @@ void main() {
     },
   );
 
+  test(
+    'header preview distinguishes automatic, fallback, and manual status',
+    () async {
+      final database = AppDatabase(NativeDatabase.memory());
+      addTearDown(database.close);
+      final service = CardImportService(
+        database: database,
+        currentRunnerCode: 'X25',
+        runner: synchronousRunner,
+      );
+
+      final automaticBytes = workbookBytes([
+        ['ZIP5', 'RUNNER', 'NAME'],
+        ['AAAAA', 'X25', 'Automatic'],
+      ]);
+      await service.loadWorkbook(
+        fileName: 'automatic.xlsx',
+        bytes: automaticBytes,
+      );
+      var preview = await service.buildPreview();
+      expect(preview.selectedSheets.single.headerRowDetected, isTrue);
+      expect(preview.selectedSheets.single.headerRowManuallySelected, isFalse);
+
+      final fallbackBytes = workbookBytes([
+        ['Report title'],
+        ['Generated today'],
+        ['AAAAA', 'X25', 'Fallback'],
+      ]);
+      await service.loadWorkbook(
+        fileName: 'fallback.xlsx',
+        bytes: fallbackBytes,
+      );
+      preview = await service.buildPreview();
+      expect(preview.selectedSheets.single.headerRowDetected, isFalse);
+      expect(preview.selectedSheets.single.headerRowManuallySelected, isFalse);
+    },
+  );
+
   test('header row override reparses and is honored by commit', () async {
     final database = AppDatabase(NativeDatabase.memory());
     addTearDown(database.close);
@@ -826,6 +908,8 @@ void main() {
     service.setHeaderRow(sheetName, 1);
     final preview = await service.buildPreview();
     expect(preview.selectedSheets.single.headerRowNumber, 1);
+    expect(preview.selectedSheets.single.headerRowDetected, isFalse);
+    expect(preview.selectedSheets.single.headerRowManuallySelected, isTrue);
     expect(preview.canCommit, isTrue);
 
     final summary = await service.importFile(

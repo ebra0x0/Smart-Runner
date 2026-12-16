@@ -48,6 +48,7 @@ class SheetPreview {
     required this.sheetName,
     required this.headerRowNumber,
     required this.headerRowDetected,
+    required this.headerRowManuallySelected,
     required this.rowCount,
     required this.headerMappings,
     required this.ambiguousMappings,
@@ -56,6 +57,7 @@ class SheetPreview {
   final String sheetName;
   final int? headerRowNumber;
   final bool headerRowDetected;
+  final bool headerRowManuallySelected;
   final int rowCount;
   final List<HeaderMappingPreview> headerMappings;
   final List<AmbiguousHeaderPreview> ambiguousMappings;

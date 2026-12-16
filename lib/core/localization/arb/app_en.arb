@@ -52,6 +52,8 @@
   "importDuplicateRows": "Duplicate records",
   "importHeaderMapping": "Header mapping",
   "importHeaderRow": "Header row",
+  "importHeaderManual": "Header row manually selected",
+  "importHeaderApply": "Apply",
   "importHeaderDetected": "Header row detected automatically",
   "importHeaderFallback": "Could not detect the header confidently; please select it",
   "importHeaderRowInvalid": "Enter a numeric Excel row number",

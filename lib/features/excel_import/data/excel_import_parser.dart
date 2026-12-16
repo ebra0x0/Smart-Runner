@@ -109,6 +109,7 @@ class ImportParseResult {
     this.availableSheets = const [],
     this.headerRowNumber,
     this.headerRowDetected = false,
+    this.headerRowManuallySelected = false,
     this.headerMappings = const [],
     this.ambiguousMappings = const [],
     this.excludedRows = 0,
@@ -120,6 +121,7 @@ class ImportParseResult {
   final List<String> availableSheets;
   final int? headerRowNumber;
   final bool headerRowDetected;
+  final bool headerRowManuallySelected;
   final List<HeaderMapping> headerMappings;
   final List<AmbiguousHeaderMapping> ambiguousMappings;
   final int excludedRows;
@@ -622,9 +624,10 @@ class ExcelImportParser {
 
     final detection = headerRowNumber == null
         ? _detectHeaderRow(rows)
-        : (index: headerRowNumber, detected: true);
+        : (index: headerRowNumber, detected: false);
     final selectedHeaderRow = detection.index.clamp(0, rows.length - 1);
     final headerRowDetected = detection.detected;
+    final headerRowManuallySelected = headerRowNumber != null;
     final headerIndex = selectedHeaderRow.clamp(0, rows.length - 1);
     final header = rows[headerIndex].map((value) => value.trim()).toList();
     final details = _buildMapping(header, manualMappings);
@@ -684,6 +687,7 @@ class ExcelImportParser {
       availableSheets: availableSheets,
       headerRowNumber: selectedHeaderRow,
       headerRowDetected: headerRowDetected,
+      headerRowManuallySelected: headerRowManuallySelected,
       headerMappings: details,
       ambiguousMappings: ambiguities,
       excludedRows: excludedRows,

@@ -163,6 +163,12 @@ class AppLocalizationsAr extends AppLocalizations {
   String get importHeaderRow => 'صف العناوين';
 
   @override
+  String get importHeaderManual => 'تم اختيار صف العناوين يدويًا';
+
+  @override
+  String get importHeaderApply => 'تطبيق';
+
+  @override
   String get importHeaderDetected => 'تم اكتشاف صف العناوين تلقائيًا';
 
   @override

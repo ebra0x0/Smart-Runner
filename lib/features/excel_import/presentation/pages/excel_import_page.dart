@@ -38,6 +38,10 @@ class _ExcelImportPageState extends State<ExcelImportPage> {
   final Map<String, TextEditingController> _headerControllers =
       <String, TextEditingController>{};
   final Map<String, String?> _headerErrors = <String, String?>{};
+  final Map<String, bool> _headerDirty = <String, bool>{};
+  final Map<String, int> _appliedHeaderRows = <String, int>{};
+  Uint8List? _headerWorkbookBytes;
+  String? _headerWorkbookName;
   Uint8List? _lastImportedBytes;
   String? _lastImportedFileName;
   ImportPreview? _lastImportedPreview;
@@ -58,6 +62,55 @@ class _ExcelImportPageState extends State<ExcelImportPage> {
       if (first[index] != second[index]) return false;
     }
     return true;
+  }
+
+  void _synchronizeHeaderControllers(
+    ImportPreview preview, {
+    required bool newWorkbook,
+  }) {
+    if (!mounted) return;
+    final currentSheets = preview.selectedSheetNames.toSet();
+    for (final sheetName in _headerControllers.keys.toList()) {
+      if (!currentSheets.contains(sheetName) || newWorkbook) {
+        _headerControllers.remove(sheetName)?.dispose();
+        _headerErrors.remove(sheetName);
+        _headerDirty.remove(sheetName);
+        _appliedHeaderRows.remove(sheetName);
+      }
+    }
+
+    for (final sheet in preview.selectedSheets) {
+      final rowNumber = (sheet.headerRowNumber ?? 0) + 1;
+      _appliedHeaderRows[sheet.sheetName] = rowNumber;
+      final controller = _headerControllers.putIfAbsent(
+        sheet.sheetName,
+        () => TextEditingController(),
+      );
+      if (newWorkbook ||
+          !(_headerDirty[sheet.sheetName] ?? false) ||
+          controller.text.isEmpty) {
+        if (controller.text != rowNumber.toString()) {
+          controller.text = rowNumber.toString();
+        }
+        _headerDirty[sheet.sheetName] = false;
+      }
+      if (newWorkbook) _headerErrors[sheet.sheetName] = null;
+    }
+  }
+
+  void _markNewWorkbook(
+    Uint8List bytes,
+    String fileName,
+    ImportPreview preview,
+  ) {
+    final isNew =
+        _headerWorkbookName != fileName ||
+        !_bytesEqual(_headerWorkbookBytes, bytes);
+    setState(() {
+      _headerWorkbookBytes = Uint8List.fromList(bytes);
+      _headerWorkbookName = fileName;
+      _synchronizeHeaderControllers(preview, newWorkbook: isNew);
+    });
   }
 
   Future<void> _pickFile() async {
@@ -105,6 +158,9 @@ class _ExcelImportPageState extends State<ExcelImportPage> {
         _loadingFile = false;
         _parsing = false;
       });
+      if (_lastImportedPreview != null) {
+        _markNewWorkbook(bytes, result.single.name, _lastImportedPreview!);
+      }
       return;
     }
 
@@ -126,6 +182,7 @@ class _ExcelImportPageState extends State<ExcelImportPage> {
         _processingStage = null;
         _loadingFile = false;
       });
+      _markNewWorkbook(bytes, result.single.name, preview);
     } catch (error) {
       if (!mounted || generation != _generation) return;
       setState(() => _error = error.toString());
@@ -152,6 +209,7 @@ class _ExcelImportPageState extends State<ExcelImportPage> {
       setState(() {
         _preview = preview;
         _confirmedInvalidRows = false;
+        _synchronizeHeaderControllers(preview, newWorkbook: false);
       });
     } catch (error) {
       if (!mounted || generation != _generation) return;
@@ -179,7 +237,11 @@ class _ExcelImportPageState extends State<ExcelImportPage> {
     );
   }
 
-  void _setHeaderRow(String sheetName, String text, int rowCount) {
+  Future<void> _setHeaderRow(
+    String sheetName,
+    String text,
+    int rowCount,
+  ) async {
     if (_parsing || _importing) return;
     final l10n = context.l10n;
     final trimmed = text.trim();
@@ -192,13 +254,44 @@ class _ExcelImportPageState extends State<ExcelImportPage> {
       setState(() => _headerErrors[sheetName] = l10n.importHeaderRowOutOfRange);
       return;
     }
-    setState(() => _headerErrors[sheetName] = null);
-    ++_generation;
+    final generation = ++_generation;
+    setState(() {
+      _headerErrors[sheetName] = null;
+      _confirmedInvalidRows = false;
+      _parsing = true;
+      _error = null;
+      _processingStage = 'parsing';
+    });
     if (!_service.setHeaderRow(sheetName, oneBased - 1)) {
-      setState(() => _headerErrors[sheetName] = l10n.importHeaderRowOutOfRange);
+      if (mounted && generation == _generation) {
+        setState(() {
+          _headerErrors[sheetName] = l10n.importHeaderRowOutOfRange;
+          _parsing = false;
+        });
+      }
       return;
     }
-    _refreshPreview();
+    try {
+      final preview = await _service.buildPreview();
+      if (!mounted || generation != _generation) return;
+      setState(() {
+        _preview = preview;
+        _confirmedInvalidRows = false;
+        _headerDirty[sheetName] = false;
+        _appliedHeaderRows[sheetName] = oneBased;
+        _headerControllers[sheetName]?.text = oneBased.toString();
+        _processingStage = null;
+        _parsing = false;
+        _synchronizeHeaderControllers(preview, newWorkbook: false);
+      });
+    } catch (error) {
+      if (!mounted || generation != _generation) return;
+      setState(() {
+        _error = error.toString();
+        _parsing = false;
+        _processingStage = null;
+      });
+    }
   }
 
   void _setMapping(String sheetName, int location, String? canonical) {
@@ -363,23 +456,44 @@ class _ExcelImportPageState extends State<ExcelImportPage> {
             ),
           ],
           Text(
-            sheet.headerRowDetected
+            sheet.headerRowManuallySelected
+                ? l10n.importHeaderManual
+                : sheet.headerRowDetected
                 ? l10n.importHeaderDetected
                 : l10n.importHeaderFallback,
           ),
-          TextField(
-            controller: _headerController(
-              sheet.sheetName,
-              (sheet.headerRowNumber ?? 0) + 1,
-            ),
-            keyboardType: TextInputType.number,
-            enabled: !_parsing && !_importing,
-            decoration: InputDecoration(
-              labelText: l10n.importHeaderRow,
-              errorText: _headerErrors[sheet.sheetName],
-            ),
-            onSubmitted: (text) =>
-                _setHeaderRow(sheet.sheetName, text, sheet.rowCount),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _headerController(
+                    sheet.sheetName,
+                    (sheet.headerRowNumber ?? 0) + 1,
+                  ),
+                  keyboardType: TextInputType.number,
+                  enabled: !_parsing && !_importing,
+                  decoration: InputDecoration(
+                    labelText: l10n.importHeaderRow,
+                    errorText: _headerErrors[sheet.sheetName],
+                  ),
+                  onChanged: (_) => _headerDirty[sheet.sheetName] = true,
+                  onSubmitted: (text) =>
+                      _setHeaderRow(sheet.sheetName, text, sheet.rowCount),
+                ),
+              ),
+              const SizedBox(width: 8),
+              FilledButton(
+                onPressed: _parsing || _importing
+                    ? null
+                    : () => _setHeaderRow(
+                        sheet.sheetName,
+                        _headerControllers[sheet.sheetName]?.text ?? '',
+                        sheet.rowCount,
+                      ),
+                child: Text(l10n.importHeaderApply),
+              ),
+            ],
           ),
           ExpansionTile(
             initiallyExpanded: false,

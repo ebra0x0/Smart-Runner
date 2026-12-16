@@ -376,6 +376,7 @@ class CardImportService implements CardImportRepository {
           sheetName: parsed.sheetName ?? '',
           headerRowNumber: parsed.headerRowNumber,
           headerRowDetected: parsed.headerRowDetected,
+          headerRowManuallySelected: parsed.headerRowManuallySelected,
           rowCount: _decoded!.sheets[parsed.sheetName]?.length ?? 0,
           headerMappings: mappingPreview,
           ambiguousMappings: ambiguityPreview,
@@ -450,6 +451,7 @@ class CardImportService implements CardImportRepository {
           sheetName: parsed.sheetName ?? '',
           headerRowNumber: parsed.headerRowNumber,
           headerRowDetected: parsed.headerRowDetected,
+          headerRowManuallySelected: parsed.headerRowManuallySelected,
           rowCount: _decoded!.sheets[parsed.sheetName]?.length ?? 0,
           headerMappings: parsed.headerMappings
               .map(
