@@ -163,7 +163,45 @@ class AppLocalizationsAr extends AppLocalizations {
   String get importHeaderRow => 'صف العناوين';
 
   @override
+  String get importHeaderDetected => 'تم اكتشاف صف العناوين تلقائيًا';
+
+  @override
+  String get importHeaderFallback =>
+      'تعذّر اكتشاف صف العناوين بثقة؛ يرجى اختياره';
+
+  @override
+  String get importHeaderRowInvalid => 'أدخل رقم صف إكسيل رقميًا';
+
+  @override
+  String get importHeaderRowOutOfRange => 'صف العناوين خارج نطاق هذا الشيت';
+
+  @override
   String get importValidationDetails => 'تفاصيل التحقق';
+
+  @override
+  String importIssueMissingInvalidZip5(int count) {
+    return '$count صفوف بها ZIP5 مفقود أو غير صالح.';
+  }
+
+  @override
+  String importIssueMissingInvalidRunner(int count) {
+    return '$count صفوف بها كود موزع مفقود أو غير صالح.';
+  }
+
+  @override
+  String importIssueInvalidDate(int count) {
+    return '$count صفوف بها تواريخ غير صالحة.';
+  }
+
+  @override
+  String importIssueDuplicate(int count) {
+    return 'تم اكتشاف $count سجلات مكررة.';
+  }
+
+  @override
+  String importIssueGeneric(int count) {
+    return '$count صفوف بها مشاكل تحقق.';
+  }
 
   @override
   String get importBlockingError => 'خطأ مانع للاستيراد';

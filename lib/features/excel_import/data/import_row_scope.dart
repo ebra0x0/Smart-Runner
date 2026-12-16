@@ -31,17 +31,9 @@ ImportScopeResult computeImportScope({
   required String? configuredRunner,
   required int totalRows,
 }) {
-  final distinctRunners = <String>{};
-  for (final row in rows) {
-    final runner = row.value('RUNNER');
-    if (runner != null && runner.trim().isNotEmpty) {
-      distinctRunners.add(normalizeRunnerCode(runner));
-    }
-  }
-
-  final scopeRunner =
-      configuredRunner ??
-      (distinctRunners.length == 1 ? distinctRunners.single : null);
+  final scopeRunner = configuredRunner == null
+      ? null
+      : normalizeRunnerCode(configuredRunner);
   if (scopeRunner == null) {
     return ImportScopeResult(
       scopeRunner: null,
@@ -90,7 +82,7 @@ ImportScopeResult computeImportScope({
   }
 
   var validRows = 0;
-  var invalidRows = 0;
+  var invalidRows = emptyRunnerRows.length;
   for (final row in inScope) {
     if (row.isValid && !duplicateRows.contains(row)) {
       validRows++;

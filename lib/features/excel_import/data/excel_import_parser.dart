@@ -108,6 +108,7 @@ class ImportParseResult {
     required this.columnMapping,
     this.availableSheets = const [],
     this.headerRowNumber,
+    this.headerRowDetected = false,
     this.headerMappings = const [],
     this.ambiguousMappings = const [],
     this.excludedRows = 0,
@@ -118,6 +119,7 @@ class ImportParseResult {
   final Map<int, String?> columnMapping;
   final List<String> availableSheets;
   final int? headerRowNumber;
+  final bool headerRowDetected;
   final List<HeaderMapping> headerMappings;
   final List<AmbiguousHeaderMapping> ambiguousMappings;
   final int excludedRows;
@@ -618,7 +620,11 @@ class ExcelImportParser {
       );
     }
 
-    final selectedHeaderRow = headerRowNumber ?? _detectHeaderRow(rows);
+    final detection = headerRowNumber == null
+        ? _detectHeaderRow(rows)
+        : (index: headerRowNumber, detected: true);
+    final selectedHeaderRow = detection.index.clamp(0, rows.length - 1);
+    final headerRowDetected = detection.detected;
     final headerIndex = selectedHeaderRow.clamp(0, rows.length - 1);
     final header = rows[headerIndex].map((value) => value.trim()).toList();
     final details = _buildMapping(header, manualMappings);
@@ -651,12 +657,9 @@ class ExcelImportParser {
 
       if (scopedRunner != null) {
         final runner = raw['RUNNER'];
-        if (runner == null || runner.trim().isEmpty) {
-          excludedRows++;
-          continue;
-        }
-        if (normalizeRunnerCode(runner) !=
-            normalizeRunnerCode(scopedRunner)) {
+        if (runner != null &&
+            runner.trim().isNotEmpty &&
+            normalizeRunnerCode(runner) != normalizeRunnerCode(scopedRunner)) {
           excludedRows++;
           continue;
         }
@@ -680,13 +683,14 @@ class ExcelImportParser {
       columnMapping: mapping,
       availableSheets: availableSheets,
       headerRowNumber: selectedHeaderRow,
+      headerRowDetected: headerRowDetected,
       headerMappings: details,
       ambiguousMappings: ambiguities,
       excludedRows: excludedRows,
     );
   }
 
-  int _detectHeaderRow(List<List<String>> rows) {
+  ({int index, bool detected}) _detectHeaderRow(List<List<String>> rows) {
     var bestIndex = 0;
     var bestScore = -1;
     for (
@@ -706,7 +710,7 @@ class ExcelImportParser {
         bestIndex = rowIndex;
       }
     }
-    return bestIndex;
+    return (index: bestIndex, detected: bestScore >= 2);
   }
 
   List<HeaderMapping> _buildMapping(

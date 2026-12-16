@@ -286,7 +286,7 @@ void main() {
         bytes: bytes,
       );
 
-      expect(preview.runnerCode, 'X25');
+      expect(preview.runnerCode, isNull);
       expect(preview.requiresDistributorConfiguration, isTrue);
       expect(preview.canCommit, isFalse);
     },
@@ -376,6 +376,39 @@ void main() {
       expect(cardA.localNotes, 'Local note');
       expect(cardA.finalRaw, '14/01/2027');
       expect(cardA.sorDateRaw, '03/12/2026 05:25');
+    },
+  );
+
+  test(
+    'removing or invalidating the configured runner clears cached runner',
+    () async {
+      final database = AppDatabase(NativeDatabase.memory());
+      addTearDown(database.close);
+      final settings = DriftAppSettingsRepository(database: database);
+      await settings.saveDistributorCode('X25');
+      final service = CardImportService(
+        database: database,
+        settingsRepository: settings,
+        runner: synchronousRunner,
+      );
+
+      await service.loadWorkbook(
+        fileName: 'configured.xlsx',
+        bytes: workbookBytes([
+          ['ZIP5', 'RUNNER', 'NAME'],
+          ['AAAAA', 'X25', 'Included'],
+        ]),
+      );
+      expect((await service.buildPreview()).runnerCode, 'X25');
+
+      await (database.delete(
+        database.appSettings,
+      )..where((row) => row.key.equals('distributor_code'))).go();
+      final preview = await service.buildPreview();
+
+      expect(preview.runnerCode, isNull);
+      expect(preview.requiresDistributorConfiguration, isTrue);
+      expect(preview.canCommit, isFalse);
     },
   );
 
@@ -708,63 +741,69 @@ void main() {
     expect(result.rows.single.value('ADDRESS'), 'Address A');
   });
 
-  test('mapping collisions block and resolve for import-relevant fields', () async {
-    final database = AppDatabase(NativeDatabase.memory());
-    addTearDown(database.close);
-    final service = CardImportService(
-      database: database,
-      currentRunnerCode: 'X25',
-      runner: synchronousRunner,
-    );
-    final bytes = workbookBytes([
-      ['Data', 'Data', 'ZIP5', 'RUNNER'],
-      ['A', 'B', 'AAAAA', 'X25'],
-    ]);
-    await service.loadWorkbook(fileName: 'collisions.xlsx', bytes: bytes);
-    service.setManualMapping('Sheet1', 0, 'NAME');
+  test(
+    'mapping collisions block and resolve for import-relevant fields',
+    () async {
+      final database = AppDatabase(NativeDatabase.memory());
+      addTearDown(database.close);
+      final service = CardImportService(
+        database: database,
+        currentRunnerCode: 'X25',
+        runner: synchronousRunner,
+      );
+      final bytes = workbookBytes([
+        ['Data', 'Data', 'ZIP5', 'RUNNER'],
+        ['A', 'B', 'AAAAA', 'X25'],
+      ]);
+      await service.loadWorkbook(fileName: 'collisions.xlsx', bytes: bytes);
+      service.setManualMapping('Sheet1', 0, 'NAME');
 
-    service.setManualMapping('Sheet1', 1, 'NAME');
-    var preview = await service.buildPreview();
-    expect(preview.hasAmbiguities, isTrue);
-    expect(preview.canCommit, isFalse);
+      service.setManualMapping('Sheet1', 1, 'NAME');
+      var preview = await service.buildPreview();
+      expect(preview.hasAmbiguities, isTrue);
+      expect(preview.canCommit, isFalse);
 
-    service.setManualMapping('Sheet1', 1, 'ADDRESS');
-    preview = await service.buildPreview();
-    expect(preview.hasAmbiguities, isFalse);
-    expect(preview.canCommit, isTrue);
+      service.setManualMapping('Sheet1', 1, 'ADDRESS');
+      preview = await service.buildPreview();
+      expect(preview.hasAmbiguities, isFalse);
+      expect(preview.canCommit, isTrue);
 
-    service.setManualMapping('Sheet1', 1, null);
-    preview = await service.buildPreview();
-    expect(preview.hasAmbiguities, isFalse);
-    expect(preview.canCommit, isTrue);
-  });
+      service.setManualMapping('Sheet1', 1, null);
+      preview = await service.buildPreview();
+      expect(preview.hasAmbiguities, isFalse);
+      expect(preview.canCommit, isTrue);
+    },
+  );
 
-  test('reloading the exact same workbook reuses cached preview data', () async {
-    final database = AppDatabase(NativeDatabase.memory());
-    addTearDown(database.close);
-    final service = CardImportService(
-      database: database,
-      currentRunnerCode: 'X25',
-      runner: synchronousRunner,
-    );
-    final bytes = workbookBytes([
-      ['ZIP5', 'RUNNER', 'NAME'],
-      ['AAAAA', 'X25', 'Same file'],
-    ]);
+  test(
+    'reloading the exact same workbook reuses cached preview data',
+    () async {
+      final database = AppDatabase(NativeDatabase.memory());
+      addTearDown(database.close);
+      final service = CardImportService(
+        database: database,
+        currentRunnerCode: 'X25',
+        runner: synchronousRunner,
+      );
+      final bytes = workbookBytes([
+        ['ZIP5', 'RUNNER', 'NAME'],
+        ['AAAAA', 'X25', 'Same file'],
+      ]);
 
-    await service.loadWorkbook(fileName: 'same.xlsx', bytes: bytes);
-    final first = await service.buildPreview();
-    await service.loadWorkbook(
-      fileName: 'same.xlsx',
-      bytes: Uint8List.fromList(bytes),
-    );
-    final second = await service.buildPreview();
+      await service.loadWorkbook(fileName: 'same.xlsx', bytes: bytes);
+      final first = await service.buildPreview();
+      await service.loadWorkbook(
+        fileName: 'same.xlsx',
+        bytes: Uint8List.fromList(bytes),
+      );
+      final second = await service.buildPreview();
 
-    expect(second.fileName, first.fileName);
-    expect(second.includedRows, first.includedRows);
-    expect(second.validRows, first.validRows);
-    expect(second.canCommit, isTrue);
-  });
+      expect(second.fileName, first.fileName);
+      expect(second.includedRows, first.includedRows);
+      expect(second.validRows, first.validRows);
+      expect(second.canCommit, isTrue);
+    },
+  );
 
   test('header row override reparses and is honored by commit', () async {
     final database = AppDatabase(NativeDatabase.memory());
@@ -780,10 +819,9 @@ void main() {
       ['AAAAA', 'X25', 'Header override'],
     ]);
     await service.loadWorkbook(fileName: 'header.xlsx', bytes: bytes);
-    final sheetName = service.previewFile(
-      fileName: 'header.xlsx',
-      bytes: bytes,
-    ).sheetName!;
+    final sheetName = service
+        .previewFile(fileName: 'header.xlsx', bytes: bytes)
+        .sheetName!;
 
     service.setHeaderRow(sheetName, 1);
     final preview = await service.buildPreview();
@@ -797,55 +835,65 @@ void main() {
     expect(summary.newCards, 1);
   });
 
-  test('blank and out-of-scope rows do not suppress missing snapshot cards',
-      () async {
-    final database = AppDatabase(NativeDatabase.memory());
-    addTearDown(database.close);
-    final service = CardImportService(
-      database: database,
-      currentRunnerCode: 'X25',
-      runner: synchronousRunner,
-    );
-    await service.importFile(
-      fileName: 'initial.xlsx',
-      bytes: workbookBytes([
+  test(
+    'blank and out-of-scope rows do not suppress missing snapshot cards',
+    () async {
+      final database = AppDatabase(NativeDatabase.memory());
+      addTearDown(database.close);
+      final service = CardImportService(
+        database: database,
+        currentRunnerCode: 'X25',
+        runner: synchronousRunner,
+      );
+      await service.importFile(
+        fileName: 'initial.xlsx',
+        bytes: workbookBytes([
+          ['ZIP5', 'RUNNER', 'NAME'],
+          ['AAAAA', 'X25', 'Present'],
+          ['BBBBB', 'X25', 'Missing next'],
+        ]),
+      );
+
+      final mixedBytes = workbookBytes([
         ['ZIP5', 'RUNNER', 'NAME'],
         ['AAAAA', 'X25', 'Present'],
-        ['BBBBB', 'X25', 'Missing next'],
-      ]),
-    );
+        ['CCCCC', '', 'Blank runner'],
+        ['DDDDD', 'X50', 'Other distributor'],
+      ]);
+      await service.loadWorkbook(fileName: 'mixed.xlsx', bytes: mixedBytes);
+      final preview = await service.buildPreview();
+      expect(preview.totalSourceRows, 1);
+      expect(preview.includedRows, 1);
+      expect(preview.invalidRows, 1);
+      expect(preview.excludedRows, 1);
+      expect(preview.rowIssues, isEmpty);
+      expect(
+        preview.validationSummaries
+            .singleWhere((issue) => issue.category == 'missingOrInvalidRunner')
+            .count,
+        1,
+      );
 
-    final mixedBytes = workbookBytes([
-      ['ZIP5', 'RUNNER', 'NAME'],
-      ['AAAAA', 'X25', 'Present'],
-      ['CCCCC', '', 'Blank runner'],
-      ['DDDDD', 'X50', 'Other distributor'],
-    ]);
-    await service.loadWorkbook(fileName: 'mixed.xlsx', bytes: mixedBytes);
-    final preview = await service.buildPreview();
-    expect(preview.totalSourceRows, 1);
-    expect(preview.includedRows, 1);
-    expect(preview.invalidRows, 0);
-    expect(preview.excludedRows, 2);
-    expect(preview.rowIssues, isEmpty);
+      final summary = await service.importFile(
+        fileName: 'mixed.xlsx',
+        bytes: mixedBytes,
+      );
 
-    final summary = await service.importFile(
-      fileName: 'mixed.xlsx',
-      bytes: mixedBytes,
-    );
-
-    expect(summary.notInLatestFile, 1);
-    expect(
-      (await database.cardsDao.findByZip5('AAAAA'))!
-          .isMissingFromLatestSnapshot,
-      isFalse,
-    );
-    expect(
-      (await database.cardsDao.findByZip5('BBBBB'))!
-          .isMissingFromLatestSnapshot,
-      isTrue,
-    );
-    expect(await database.cardsDao.findByZip5('CCCCC'), isNull);
-    expect(await database.cardsDao.findByZip5('DDDDD'), isNull);
-  });
+      expect(summary.notInLatestFile, 1);
+      expect(
+        (await database.cardsDao.findByZip5(
+          'AAAAA',
+        ))!.isMissingFromLatestSnapshot,
+        isFalse,
+      );
+      expect(
+        (await database.cardsDao.findByZip5(
+          'BBBBB',
+        ))!.isMissingFromLatestSnapshot,
+        isTrue,
+      );
+      expect(await database.cardsDao.findByZip5('CCCCC'), isNull);
+      expect(await database.cardsDao.findByZip5('DDDDD'), isNull);
+    },
+  );
 }

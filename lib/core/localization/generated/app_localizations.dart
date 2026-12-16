@@ -389,11 +389,65 @@ abstract class AppLocalizations {
   /// **'Header row'**
   String get importHeaderRow;
 
+  /// No description provided for @importHeaderDetected.
+  ///
+  /// In en, this message translates to:
+  /// **'Header row detected automatically'**
+  String get importHeaderDetected;
+
+  /// No description provided for @importHeaderFallback.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not detect the header confidently; please select it'**
+  String get importHeaderFallback;
+
+  /// No description provided for @importHeaderRowInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a numeric Excel row number'**
+  String get importHeaderRowInvalid;
+
+  /// No description provided for @importHeaderRowOutOfRange.
+  ///
+  /// In en, this message translates to:
+  /// **'Header row is outside this sheet'**
+  String get importHeaderRowOutOfRange;
+
   /// No description provided for @importValidationDetails.
   ///
   /// In en, this message translates to:
   /// **'Validation details'**
   String get importValidationDetails;
+
+  /// No description provided for @importIssueMissingInvalidZip5.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} rows have a missing or invalid ZIP5.'**
+  String importIssueMissingInvalidZip5(int count);
+
+  /// No description provided for @importIssueMissingInvalidRunner.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} rows have a missing or invalid distributor code.'**
+  String importIssueMissingInvalidRunner(int count);
+
+  /// No description provided for @importIssueInvalidDate.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} rows have invalid dates.'**
+  String importIssueInvalidDate(int count);
+
+  /// No description provided for @importIssueDuplicate.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} duplicate records were detected.'**
+  String importIssueDuplicate(int count);
+
+  /// No description provided for @importIssueGeneric.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} rows have validation issues.'**
+  String importIssueGeneric(int count);
 
   /// No description provided for @importBlockingError.
   ///

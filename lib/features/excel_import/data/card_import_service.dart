@@ -102,9 +102,16 @@ class CardImportService implements CardImportRepository {
   }
 
   Future<void> _resolveConfiguredRunner() async {
-    if (_settingsRepository == null) return;
+    if (_settingsRepository == null) {
+      if (_currentRunnerCode != null &&
+          !isValidDistributorCode(_currentRunnerCode!)) {
+        _currentRunnerCode = null;
+      }
+      return;
+    }
     final configured = await _settingsRepository.loadDistributorCode();
     if (configured == null) {
+      _currentRunnerCode = null;
       return;
     }
     final normalized = normalizeRunnerCode(configured);
@@ -200,9 +207,17 @@ class CardImportService implements CardImportRepository {
     mappings[columnIndex] = field;
   }
 
-  void setHeaderRow(String sheetName, int? rowNumber) {
+  bool setHeaderRow(String sheetName, int? rowNumber) {
+    if (rowNumber != null) {
+      final sheet = _decoded?.sheets[sheetName];
+      if (sheet == null || rowNumber < 0 || rowNumber >= sheet.length) {
+        return false;
+      }
+    }
     _headerOverrides[sheetName] = rowNumber;
     _manualMappings.remove(sheetName);
+    _parsedCache.removeWhere((key, _) => key.startsWith('$sheetName|'));
+    return true;
   }
 
   String _parseCacheKey(String sheetName) {
@@ -275,6 +290,43 @@ class CardImportService implements CardImportRepository {
     return issues;
   }
 
+  List<ValidationIssueSummary> _buildValidationSummaries(
+    ImportScopeResult scope,
+  ) {
+    final counts = <String, Set<SourceCardRow>>{
+      'missingOrInvalidZip5': <SourceCardRow>{},
+      'missingOrInvalidRunner': <SourceCardRow>{},
+      'invalidDate': <SourceCardRow>{},
+      'duplicateZip5': scope.duplicateRows,
+    };
+    for (final row in [...scope.inScopeRows, ...scope.emptyRunnerRows]) {
+      for (final code in row.issueCodes) {
+        switch (code) {
+          case ImportIssueCode.missingZip5:
+            counts['missingOrInvalidZip5']!.add(row);
+          case ImportIssueCode.invalidZip5:
+            counts['missingOrInvalidZip5']!.add(row);
+          case ImportIssueCode.missingRunner:
+            counts['missingOrInvalidRunner']!.add(row);
+          case ImportIssueCode.invalidRunner:
+            counts['missingOrInvalidRunner']!.add(row);
+          case ImportIssueCode.invalidDate:
+            counts['invalidDate']!.add(row);
+          default:
+            break;
+        }
+      }
+    }
+    return [
+      for (final entry in counts.entries)
+        if (entry.value.isNotEmpty)
+          ValidationIssueSummary(
+            category: entry.key,
+            count: entry.value.length,
+          ),
+    ];
+  }
+
   Future<ImportPreview> buildPreview() async {
     await _resolveConfiguredRunner();
     if (_decoded == null) {
@@ -323,6 +375,7 @@ class CardImportService implements CardImportRepository {
         SheetPreview(
           sheetName: parsed.sheetName ?? '',
           headerRowNumber: parsed.headerRowNumber,
+          headerRowDetected: parsed.headerRowDetected,
           rowCount: _decoded!.sheets[parsed.sheetName]?.length ?? 0,
           headerMappings: mappingPreview,
           ambiguousMappings: ambiguityPreview,
@@ -347,6 +400,7 @@ class CardImportService implements CardImportRepository {
       duplicateRows: scope.duplicateRowsCount,
       runnerCode: scope.scopeRunner,
       rowIssues: _buildRowIssues(parsedSheets, scope),
+      validationSummaries: _buildValidationSummaries(scope),
       requiresDistributorConfiguration: _currentRunnerCode == null,
     );
   }
@@ -395,6 +449,7 @@ class CardImportService implements CardImportRepository {
         SheetPreview(
           sheetName: parsed.sheetName ?? '',
           headerRowNumber: parsed.headerRowNumber,
+          headerRowDetected: parsed.headerRowDetected,
           rowCount: _decoded!.sheets[parsed.sheetName]?.length ?? 0,
           headerMappings: parsed.headerMappings
               .map(
@@ -436,6 +491,7 @@ class CardImportService implements CardImportRepository {
       duplicateRows: scope.duplicateRowsCount,
       runnerCode: scope.scopeRunner,
       rowIssues: _buildRowIssues(parsedSheets, scope),
+      validationSummaries: _buildValidationSummaries(scope),
       requiresDistributorConfiguration: _currentRunnerCode == null,
     );
   }

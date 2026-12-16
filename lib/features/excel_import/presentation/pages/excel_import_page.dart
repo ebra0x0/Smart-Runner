@@ -35,6 +35,9 @@ class _ExcelImportPageState extends State<ExcelImportPage> {
   String? _processingStage;
   int _generation = 0;
   bool _loadedInPage = false;
+  final Map<String, TextEditingController> _headerControllers =
+      <String, TextEditingController>{};
+  final Map<String, String?> _headerErrors = <String, String?>{};
   Uint8List? _lastImportedBytes;
   String? _lastImportedFileName;
   ImportPreview? _lastImportedPreview;
@@ -42,6 +45,9 @@ class _ExcelImportPageState extends State<ExcelImportPage> {
 
   @override
   void dispose() {
+    for (final controller in _headerControllers.values) {
+      controller.dispose();
+    }
     if (_loadedInPage) _service.clearWorkbookCache();
     super.dispose();
   }
@@ -160,6 +166,38 @@ class _ExcelImportPageState extends State<ExcelImportPage> {
   void _selectSheets(Set<String> names) {
     if (_parsing || _importing) return;
     _service.selectSheets(names);
+    _refreshPreview();
+  }
+
+  TextEditingController _headerController(
+    String sheetName,
+    int oneBasedHeaderRow,
+  ) {
+    return _headerControllers.putIfAbsent(
+      sheetName,
+      () => TextEditingController(text: oneBasedHeaderRow.toString()),
+    );
+  }
+
+  void _setHeaderRow(String sheetName, String text, int rowCount) {
+    if (_parsing || _importing) return;
+    final l10n = context.l10n;
+    final trimmed = text.trim();
+    if (trimmed.isEmpty || !RegExp(r'^\d+$').hasMatch(trimmed)) {
+      setState(() => _headerErrors[sheetName] = l10n.importHeaderRowInvalid);
+      return;
+    }
+    final oneBased = int.tryParse(trimmed);
+    if (oneBased == null || oneBased < 1 || oneBased > rowCount) {
+      setState(() => _headerErrors[sheetName] = l10n.importHeaderRowOutOfRange);
+      return;
+    }
+    setState(() => _headerErrors[sheetName] = null);
+    ++_generation;
+    if (!_service.setHeaderRow(sheetName, oneBased - 1)) {
+      setState(() => _headerErrors[sheetName] = l10n.importHeaderRowOutOfRange);
+      return;
+    }
     _refreshPreview();
   }
 
@@ -324,6 +362,25 @@ class _ExcelImportPageState extends State<ExcelImportPage> {
               style: TextStyle(color: Theme.of(context).colorScheme.error),
             ),
           ],
+          Text(
+            sheet.headerRowDetected
+                ? l10n.importHeaderDetected
+                : l10n.importHeaderFallback,
+          ),
+          TextField(
+            controller: _headerController(
+              sheet.sheetName,
+              (sheet.headerRowNumber ?? 0) + 1,
+            ),
+            keyboardType: TextInputType.number,
+            enabled: !_parsing && !_importing,
+            decoration: InputDecoration(
+              labelText: l10n.importHeaderRow,
+              errorText: _headerErrors[sheet.sheetName],
+            ),
+            onSubmitted: (text) =>
+                _setHeaderRow(sheet.sheetName, text, sheet.rowCount),
+          ),
           ExpansionTile(
             initiallyExpanded: false,
             tilePadding: EdgeInsets.zero,
@@ -390,47 +447,26 @@ class _ExcelImportPageState extends State<ExcelImportPage> {
             ],
           ),
         ],
-        if (preview.rowIssues.isNotEmpty) ...[
+        if (preview.validationSummaries.isNotEmpty) ...[
           const SizedBox(height: 8),
-          ExpansionTile(
-            initiallyExpanded: false,
-            tilePadding: EdgeInsets.zero,
-            title: Text(
-              '${l10n.importValidationDetails} (${preview.rowIssues.length})',
-            ),
-            children: [
-              for (final issue in preview.rowIssues.take(20))
-                ListTile(
-                  dense: true,
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(
-                    issue.blocksCommit
-                        ? Icons.error_outline
-                        : Icons.warning_amber_outlined,
-                    color: issue.blocksCommit
-                        ? Theme.of(context).colorScheme.error
-                        : Theme.of(context).colorScheme.secondary,
-                  ),
-                  title: Text(
-                    '${l10n.importValidationRow} ${issue.rowNumber}',
-                    style: Theme.of(context).textTheme.bodyMedium,
-                  ),
-                  subtitle: Text(
-                    issue.reason,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              if (preview.rowIssues.length > 20)
-                Padding(
-                  padding: const EdgeInsets.only(top: 4, bottom: 12),
-                  child: Text(
-                    '+${preview.rowIssues.length - 20}',
-                    textAlign: TextAlign.center,
-                  ),
-                ),
-            ],
+          Text(
+            l10n.importValidationDetails,
+            style: Theme.of(context).textTheme.titleSmall,
           ),
+          for (final issue in preview.validationSummaries)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(switch (issue.category) {
+                'missingOrInvalidZip5' => l10n.importIssueMissingInvalidZip5(
+                  issue.count,
+                ),
+                'missingOrInvalidRunner' =>
+                  l10n.importIssueMissingInvalidRunner(issue.count),
+                'invalidDate' => l10n.importIssueInvalidDate(issue.count),
+                'duplicateZip5' => l10n.importIssueDuplicate(issue.count),
+                _ => l10n.importIssueGeneric(issue.count),
+              }),
+            ),
         ],
         if (preview.hasInvalidRows) ...[
           CheckboxListTile(

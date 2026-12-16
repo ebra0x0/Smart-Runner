@@ -36,10 +36,18 @@ class RowIssuePreview {
   final bool blocksCommit;
 }
 
+class ValidationIssueSummary {
+  const ValidationIssueSummary({required this.category, required this.count});
+
+  final String category;
+  final int count;
+}
+
 class SheetPreview {
   const SheetPreview({
     required this.sheetName,
     required this.headerRowNumber,
+    required this.headerRowDetected,
     required this.rowCount,
     required this.headerMappings,
     required this.ambiguousMappings,
@@ -47,6 +55,7 @@ class SheetPreview {
 
   final String sheetName;
   final int? headerRowNumber;
+  final bool headerRowDetected;
   final int rowCount;
   final List<HeaderMappingPreview> headerMappings;
   final List<AmbiguousHeaderPreview> ambiguousMappings;
@@ -77,6 +86,7 @@ class ImportPreview {
     required this.duplicateRows,
     required this.runnerCode,
     this.rowIssues = const [],
+    this.validationSummaries = const [],
     this.requiresDistributorConfiguration = false,
   });
 
@@ -93,6 +103,7 @@ class ImportPreview {
   final String? runnerCode;
   final bool requiresDistributorConfiguration;
   final List<RowIssuePreview> rowIssues;
+  final List<ValidationIssueSummary> validationSummaries;
 
   bool get canCommit =>
       runnerCode != null &&

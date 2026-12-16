@@ -162,7 +162,45 @@ class AppLocalizationsEn extends AppLocalizations {
   String get importHeaderRow => 'Header row';
 
   @override
+  String get importHeaderDetected => 'Header row detected automatically';
+
+  @override
+  String get importHeaderFallback =>
+      'Could not detect the header confidently; please select it';
+
+  @override
+  String get importHeaderRowInvalid => 'Enter a numeric Excel row number';
+
+  @override
+  String get importHeaderRowOutOfRange => 'Header row is outside this sheet';
+
+  @override
   String get importValidationDetails => 'Validation details';
+
+  @override
+  String importIssueMissingInvalidZip5(int count) {
+    return '$count rows have a missing or invalid ZIP5.';
+  }
+
+  @override
+  String importIssueMissingInvalidRunner(int count) {
+    return '$count rows have a missing or invalid distributor code.';
+  }
+
+  @override
+  String importIssueInvalidDate(int count) {
+    return '$count rows have invalid dates.';
+  }
+
+  @override
+  String importIssueDuplicate(int count) {
+    return '$count duplicate records were detected.';
+  }
+
+  @override
+  String importIssueGeneric(int count) {
+    return '$count rows have validation issues.';
+  }
 
   @override
   String get importBlockingError => 'Blocking error';
