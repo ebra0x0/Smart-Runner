@@ -169,6 +169,14 @@ class AppLocalizationsAr extends AppLocalizations {
   String get importHeaderApply => 'تطبيق';
 
   @override
+  String get importHeaderApplyFailed =>
+      'تعذّر تطبيق صف العناوين. تم الإبقاء على الصف السابق الصالح.';
+
+  @override
+  String get importHeaderMappingReset =>
+      'تغيير صف العناوين سيزيل ربط الأعمدة اليدوي لهذا الشيت.';
+
+  @override
   String get importHeaderDetected => 'تم اكتشاف صف العناوين تلقائيًا';
 
   @override
@@ -241,6 +249,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get importSuccess => 'اكتمل الاستيراد';
+
+  @override
+  String get importAnotherFile => 'اختيار ملف آخر';
 
   @override
   String get importNewCards => 'كروت جديدة';

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:crypto/crypto.dart';
 
 import 'package:drift/drift.dart';
 import 'package:smart_runner/core/database/app_database.dart';
@@ -12,6 +13,8 @@ import 'package:smart_runner/features/excel_import/domain/entities/import_commit
 import 'package:smart_runner/features/excel_import/domain/entities/import_preview.dart';
 import 'package:smart_runner/features/excel_import/domain/repositories/card_import_repository.dart';
 import 'package:smart_runner/features/settings/domain/repositories/app_settings_repository.dart';
+
+String workbookFingerprint(Uint8List bytes) => sha256.convert(bytes).toString();
 
 DecodedWorkbook Function() _decodeWorkbookJob(
   Uint8List bytes,
@@ -83,7 +86,7 @@ class CardImportService implements CardImportRepository {
   String? _currentRunnerCode;
 
   DecodedWorkbook? _decoded;
-  Uint8List? _cachedBytes;
+  String? _cachedFingerprint;
   String? _cachedFileName;
   final Set<String> _selectedSheetNames = <String>{};
   final Map<String, Map<int, String?>> _manualMappings =
@@ -93,12 +96,8 @@ class CardImportService implements CardImportRepository {
       <String, ImportParseResult>{};
 
   bool _workbookMatches(Uint8List bytes, String fileName) {
-    if (fileName != _cachedFileName || _cachedBytes == null) return false;
-    if (_cachedBytes!.length != bytes.length) return false;
-    for (var index = 0; index < bytes.length; index++) {
-      if (_cachedBytes![index] != bytes[index]) return false;
-    }
-    return true;
+    return fileName == _cachedFileName &&
+        _cachedFingerprint == workbookFingerprint(bytes);
   }
 
   Future<void> _resolveConfiguredRunner() async {
@@ -162,7 +161,7 @@ class CardImportService implements CardImportRepository {
       );
     }
     final decoded = await _runner(_decodeWorkbookJob(bytes, fileName));
-    _cachedBytes = Uint8List.fromList(bytes);
+    _cachedFingerprint = workbookFingerprint(bytes);
     _cachedFileName = fileName;
     _decoded = decoded;
     _selectedSheetNames
@@ -179,6 +178,50 @@ class CardImportService implements CardImportRepository {
       availableSheets: decoded.sheetNames,
       defaultSheetName: decoded.defaultSheetName,
     );
+  }
+
+  Future<({WorkbookInfo info, ImportPreview preview})>
+  loadWorkbookAndBuildPreview({
+    required Uint8List bytes,
+    required String fileName,
+  }) async {
+    final previousDecoded = _decoded;
+    final previousFingerprint = _cachedFingerprint;
+    final previousFileName = _cachedFileName;
+    final previousSelected = Set<String>.from(_selectedSheetNames);
+    final previousMappings = <String, Map<int, String?>>{
+      for (final entry in _manualMappings.entries)
+        entry.key: Map<int, String?>.from(entry.value),
+    };
+    final previousOverrides = Map<String, int?>.from(_headerOverrides);
+    final previousParsedCache = Map<String, ImportParseResult>.from(
+      _parsedCache,
+    );
+    final previousRunnerCode = _currentRunnerCode;
+
+    try {
+      final info = await loadWorkbook(bytes: bytes, fileName: fileName);
+      final preview = await buildPreview();
+      return (info: info, preview: preview);
+    } catch (_) {
+      _decoded = previousDecoded;
+      _cachedFingerprint = previousFingerprint;
+      _cachedFileName = previousFileName;
+      _selectedSheetNames
+        ..clear()
+        ..addAll(previousSelected);
+      _manualMappings
+        ..clear()
+        ..addAll(previousMappings);
+      _headerOverrides
+        ..clear()
+        ..addAll(previousOverrides);
+      _parsedCache
+        ..clear()
+        ..addAll(previousParsedCache);
+      _currentRunnerCode = previousRunnerCode;
+      rethrow;
+    }
   }
 
   void selectSheets(Set<String> sheetNames) {
@@ -218,6 +261,42 @@ class CardImportService implements CardImportRepository {
     _manualMappings.remove(sheetName);
     _parsedCache.removeWhere((key, _) => key.startsWith('$sheetName|'));
     return true;
+  }
+
+  Future<ImportPreview> setHeaderRowAndBuildPreview({
+    required String sheetName,
+    required int rowNumber,
+  }) async {
+    final previousOverride = _headerOverrides[sheetName];
+    final previousMappings = _manualMappings[sheetName] == null
+        ? null
+        : Map<int, String?>.from(_manualMappings[sheetName]!);
+    final previousParsedCache = Map<String, ImportParseResult>.from(
+      _parsedCache,
+    );
+
+    if (!setHeaderRow(sheetName, rowNumber)) {
+      throw const ImportBlockedException('Invalid Header Row.');
+    }
+
+    try {
+      return await buildPreview();
+    } catch (_) {
+      if (previousOverride == null) {
+        _headerOverrides.remove(sheetName);
+      } else {
+        _headerOverrides[sheetName] = previousOverride;
+      }
+      if (previousMappings == null) {
+        _manualMappings.remove(sheetName);
+      } else {
+        _manualMappings[sheetName] = previousMappings;
+      }
+      _parsedCache
+        ..clear()
+        ..addAll(previousParsedCache);
+      rethrow;
+    }
   }
 
   String _parseCacheKey(String sheetName) {
@@ -416,7 +495,7 @@ class CardImportService implements CardImportRepository {
         throw UnsupportedFileFormatException(fileName);
       }
       final decoded = decodeWorkbook(bytes: bytes, fileName: fileName);
-      _cachedBytes = Uint8List.fromList(bytes);
+      _cachedFingerprint = workbookFingerprint(bytes);
       _cachedFileName = fileName;
       _decoded = decoded;
       _selectedSheetNames
@@ -516,7 +595,7 @@ class CardImportService implements CardImportRepository {
 
   void clearWorkbookCache() {
     _decoded = null;
-    _cachedBytes = null;
+    _cachedFingerprint = null;
     _cachedFileName = null;
     _selectedSheetNames.clear();
     _manualMappings.clear();

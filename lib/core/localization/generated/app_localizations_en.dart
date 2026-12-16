@@ -168,6 +168,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get importHeaderApply => 'Apply';
 
   @override
+  String get importHeaderApplyFailed =>
+      'The Header Row could not be applied. The previous valid row was kept.';
+
+  @override
+  String get importHeaderMappingReset =>
+      'Changing this Header Row clears manual column mappings for this sheet.';
+
+  @override
   String get importHeaderDetected => 'Header row detected automatically';
 
   @override
@@ -240,6 +248,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get importSuccess => 'Import completed';
+
+  @override
+  String get importAnotherFile => 'Choose another file';
 
   @override
   String get importNewCards => 'New cards';

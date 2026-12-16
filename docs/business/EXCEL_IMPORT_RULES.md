@@ -114,10 +114,13 @@ Excel date serial values and Excel date/datetime cells are also converted.
 Ambiguous or invalid dates remain raw and produce blocking validation issues.
 `SorDate` supports optional 12-hour `AM`/`PM` time suffixes.
 
-Before commit, the preview shows source rows, included/excluded rows, runner
-codes, valid/invalid/duplicate rows, mappings, and unknown columns. Invalid rows
-must be explicitly confirmed for exclusion. Duplicate ZIP5 and missing/ambiguous
-required `ZIP5` or `RUNNER` mappings block commit.
+Before commit, the preview shows information relevant to the configured
+distributor: its included and invalid or duplicate counts, mappings, and
+validation summaries. It does not show workbook-wide totals or excluded
+distributor counts. Validation issues are aggregated by category rather than
+displayed as a list of individual source rows. Invalid rows must be explicitly
+confirmed for exclusion. Duplicate ZIP5 and missing/ambiguous required `ZIP5`
+or `RUNNER` mappings block commit.
 
 For database synchronization, only ZIP5-matched valid rows for the configured
 runner are created or updated. Existing company-address data is preserved;
@@ -156,13 +159,13 @@ reported missing from the latest snapshot. Absence still only marks
 `notInLatestFile`/custody review; it never changes custody, delivered, returned,
 closed or voucher state.
 
-The existing import flow now offers a manual header-row dropdown per sheet.
+The existing import flow offers a numeric manual header-row input per sheet.
+Automatic detection is used initially; manual selection is reported separately.
 Changing the header row reparses the sheet and clears stale manual mappings for
 that sheet. Commit requires the selected row to be parsed and required/mapping
 validation to pass.
 
-The preview provides expandable row-level issues with Excel row number, source
-column/header, original value, reason and blocking-error or warning severity.
-Summary counts remain visible. Invalid rows require explicit exclusion
-confirmation in the UI; mapping and required-field collisions remain blocking
-until resolved.
+The preview provides concise, localized aggregate issue summaries with affected
+counts. It does not expose individual source rows or parser implementation
+details. Invalid rows require explicit exclusion confirmation in the UI;
+mapping and required-field collisions remain blocking until resolved.

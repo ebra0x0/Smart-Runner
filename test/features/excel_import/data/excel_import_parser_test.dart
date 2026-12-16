@@ -849,6 +849,79 @@ void main() {
     },
   );
 
+  test('workbook fingerprints distinguish content and remain stable', () {
+    final first = workbookBytes([
+      ['ZIP5', 'RUNNER'],
+      ['AAAAA', 'X25'],
+    ]);
+    final second = Uint8List.fromList(first);
+    final changed = workbookBytes([
+      ['ZIP5', 'RUNNER'],
+      ['BBBBB', 'X25'],
+    ]);
+
+    expect(workbookFingerprint(first), workbookFingerprint(second));
+    expect(workbookFingerprint(first), isNot(workbookFingerprint(changed)));
+  });
+
+  test('failed workbook load preserves previous decoded preview', () async {
+    final database = AppDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    final service = CardImportService(
+      database: database,
+      currentRunnerCode: 'X25',
+      runner: synchronousRunner,
+    );
+    final validBytes = workbookBytes([
+      ['ZIP5', 'RUNNER', 'NAME'],
+      ['AAAAA', 'X25', 'Valid'],
+    ]);
+    await service.loadWorkbook(fileName: 'valid.xlsx', bytes: validBytes);
+    final previous = await service.buildPreview();
+
+    await expectLater(
+      service.loadWorkbookAndBuildPreview(
+        bytes: validBytes,
+        fileName: 'valid.pdf',
+      ),
+      throwsA(isA<UnsupportedFileFormatException>()),
+    );
+
+    final restored = await service.buildPreview();
+    expect(restored.fileName, previous.fileName);
+    expect(restored.includedRows, previous.includedRows);
+  });
+
+  test('failed header apply preserves previous configuration', () async {
+    final database = AppDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    final service = CardImportService(
+      database: database,
+      currentRunnerCode: 'X25',
+      runner: synchronousRunner,
+    );
+    final bytes = workbookBytes([
+      ['ZIP5', 'RUNNER', 'NAME'],
+      ['AAAAA', 'X25', 'Valid'],
+    ]);
+    await service.loadWorkbook(fileName: 'valid.xlsx', bytes: bytes);
+    final previous = await service.buildPreview();
+
+    await expectLater(
+      service.setHeaderRowAndBuildPreview(
+        sheetName: previous.sheetName!,
+        rowNumber: 99,
+      ),
+      throwsA(isA<ImportBlockedException>()),
+    );
+
+    final restored = await service.buildPreview();
+    expect(
+      restored.selectedSheets.single.headerRowNumber,
+      previous.selectedSheets.single.headerRowNumber,
+    );
+  });
+
   test(
     'header preview distinguishes automatic, fallback, and manual status',
     () async {

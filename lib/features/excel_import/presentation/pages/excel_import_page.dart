@@ -39,11 +39,10 @@ class _ExcelImportPageState extends State<ExcelImportPage> {
       <String, TextEditingController>{};
   final Map<String, String?> _headerErrors = <String, String?>{};
   final Map<String, bool> _headerDirty = <String, bool>{};
-  final Map<String, int> _appliedHeaderRows = <String, int>{};
-  Uint8List? _headerWorkbookBytes;
-  String? _headerWorkbookName;
-  Uint8List? _lastImportedBytes;
   String? _lastImportedFileName;
+  String? _lastImportedFingerprint;
+  String? _workbookFingerprint;
+  String? _workbookFileName;
   ImportPreview? _lastImportedPreview;
   ImportCommitSummary? _lastImportedSummary;
 
@@ -54,14 +53,6 @@ class _ExcelImportPageState extends State<ExcelImportPage> {
     }
     if (_loadedInPage) _service.clearWorkbookCache();
     super.dispose();
-  }
-
-  bool _bytesEqual(Uint8List? first, Uint8List second) {
-    if (first == null || first.length != second.length) return false;
-    for (var index = 0; index < first.length; index++) {
-      if (first[index] != second[index]) return false;
-    }
-    return true;
   }
 
   void _synchronizeHeaderControllers(
@@ -75,13 +66,11 @@ class _ExcelImportPageState extends State<ExcelImportPage> {
         _headerControllers.remove(sheetName)?.dispose();
         _headerErrors.remove(sheetName);
         _headerDirty.remove(sheetName);
-        _appliedHeaderRows.remove(sheetName);
       }
     }
 
     for (final sheet in preview.selectedSheets) {
       final rowNumber = (sheet.headerRowNumber ?? 0) + 1;
-      _appliedHeaderRows[sheet.sheetName] = rowNumber;
       final controller = _headerControllers.putIfAbsent(
         sheet.sheetName,
         () => TextEditingController(),
@@ -103,12 +92,12 @@ class _ExcelImportPageState extends State<ExcelImportPage> {
     String fileName,
     ImportPreview preview,
   ) {
+    final fingerprint = workbookFingerprint(bytes);
     final isNew =
-        _headerWorkbookName != fileName ||
-        !_bytesEqual(_headerWorkbookBytes, bytes);
+        _workbookFingerprint != fingerprint || _workbookFileName != fileName;
     setState(() {
-      _headerWorkbookBytes = Uint8List.fromList(bytes);
-      _headerWorkbookName = fileName;
+      _workbookFingerprint = fingerprint;
+      _workbookFileName = fileName;
       _synchronizeHeaderControllers(preview, newWorkbook: isNew);
     });
   }
@@ -118,74 +107,105 @@ class _ExcelImportPageState extends State<ExcelImportPage> {
     final generation = ++_generation;
     setState(() {
       _error = null;
-      _summary = null;
-      _preview = null;
-      _confirmedInvalidRows = false;
-      _bytes = null;
-      _fileName = null;
       _processingStage = 'reading';
       _parsing = true;
       _loadingFile = true;
     });
+    final previousBytes = _bytes;
+    final previousFileName = _fileName;
+    final previousPreview = _preview;
+    final previousSummary = _summary;
+    final previousConfirmed = _confirmedInvalidRows;
 
-    final result = await FilePicker.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: const ['xlsx'],
-    );
-    if (!mounted || generation != _generation || result.isEmpty) {
-      if (mounted && generation == _generation) {
+    try {
+      final result = await FilePicker.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: const ['xlsx'],
+      );
+      if (!mounted || generation != _generation) return;
+      if (result.isEmpty) {
         setState(() {
+          _processingStage = null;
           _parsing = false;
           _loadingFile = false;
         });
+        return;
       }
-      return;
-    }
 
-    final bytes = await result.single.readAsBytes();
-    if (!mounted || generation != _generation) return;
+      Uint8List bytes;
+      try {
+        bytes = await result.single.readAsBytes();
+      } catch (error) {
+        if (!mounted || generation != _generation) return;
+        setState(() {
+          _error = error.toString();
+          _processingStage = null;
+          _parsing = false;
+          _loadingFile = false;
+        });
+        return;
+      }
+      if (!mounted || generation != _generation) return;
 
-    if (_lastImportedSummary != null &&
-        _lastImportedFileName == result.single.name &&
-        _bytesEqual(_lastImportedBytes, bytes)) {
+      final fileName = result.single.name;
+      final fingerprint = workbookFingerprint(bytes);
+      if (_lastImportedSummary != null &&
+          _lastImportedFileName == fileName &&
+          _lastImportedFingerprint == fingerprint) {
+        setState(() {
+          _bytes = bytes;
+          _fileName = fileName;
+          _preview = _lastImportedPreview;
+          _summary = _lastImportedSummary;
+          _confirmedInvalidRows = false;
+          _processingStage = null;
+          _loadingFile = false;
+          _parsing = false;
+        });
+        if (_lastImportedPreview != null) {
+          _markNewWorkbook(bytes, fileName, _lastImportedPreview!);
+        }
+        return;
+      }
+
+      setState(() {
+        _summary = null;
+        _preview = null;
+        _bytes = null;
+        _fileName = fileName;
+        _confirmedInvalidRows = false;
+        _processingStage = 'parsing';
+      });
+
+      final loaded = await _service.loadWorkbookAndBuildPreview(
+        bytes: bytes,
+        fileName: fileName,
+      );
+      if (!mounted || generation != _generation) return;
+      _loadedInPage = true;
       setState(() {
         _bytes = bytes;
-        _fileName = result.single.name;
-        _preview = _lastImportedPreview;
-        _summary = _lastImportedSummary;
+        _fileName = fileName;
+        _preview = loaded.preview;
         _confirmedInvalidRows = false;
         _processingStage = null;
         _loadingFile = false;
         _parsing = false;
       });
-      if (_lastImportedPreview != null) {
-        _markNewWorkbook(bytes, result.single.name, _lastImportedPreview!);
-      }
-      return;
-    }
-
-    setState(() {
-      _bytes = bytes;
-      _fileName = result.single.name;
-      _processingStage = 'parsing';
-    });
-
-    try {
-      await _service.loadWorkbook(bytes: bytes, fileName: result.single.name);
-      if (!mounted || generation != _generation) return;
-      _loadedInPage = true;
-      final preview = await _service.buildPreview();
-      if (!mounted || generation != _generation) return;
-      setState(() {
-        _preview = preview;
-        _confirmedInvalidRows = false;
-        _processingStage = null;
-        _loadingFile = false;
-      });
-      _markNewWorkbook(bytes, result.single.name, preview);
+      _markNewWorkbook(bytes, fileName, loaded.preview);
     } catch (error) {
       if (!mounted || generation != _generation) return;
-      setState(() => _error = error.toString());
+      setState(() {
+        _bytes = previousBytes;
+        _fileName = previousFileName;
+        _preview = previousPreview;
+        _summary = previousSummary;
+        _confirmedInvalidRows = previousConfirmed;
+        _error = error.toString();
+        _processingStage = null;
+        _parsing = false;
+        _loadingFile = false;
+      });
     } finally {
       if (mounted && generation == _generation) {
         setState(() {
@@ -262,23 +282,16 @@ class _ExcelImportPageState extends State<ExcelImportPage> {
       _error = null;
       _processingStage = 'parsing';
     });
-    if (!_service.setHeaderRow(sheetName, oneBased - 1)) {
-      if (mounted && generation == _generation) {
-        setState(() {
-          _headerErrors[sheetName] = l10n.importHeaderRowOutOfRange;
-          _parsing = false;
-        });
-      }
-      return;
-    }
     try {
-      final preview = await _service.buildPreview();
+      final preview = await _service.setHeaderRowAndBuildPreview(
+        sheetName: sheetName,
+        rowNumber: oneBased - 1,
+      );
       if (!mounted || generation != _generation) return;
       setState(() {
         _preview = preview;
         _confirmedInvalidRows = false;
         _headerDirty[sheetName] = false;
-        _appliedHeaderRows[sheetName] = oneBased;
         _headerControllers[sheetName]?.text = oneBased.toString();
         _processingStage = null;
         _parsing = false;
@@ -288,6 +301,11 @@ class _ExcelImportPageState extends State<ExcelImportPage> {
       if (!mounted || generation != _generation) return;
       setState(() {
         _error = error.toString();
+        _headerErrors[sheetName] = l10n.importHeaderApplyFailed;
+        _headerDirty[sheetName] = false;
+        if (_preview != null) {
+          _synchronizeHeaderControllers(_preview!, newWorkbook: false);
+        }
         _parsing = false;
         _processingStage = null;
       });
@@ -325,8 +343,8 @@ class _ExcelImportPageState extends State<ExcelImportPage> {
       setState(() {
         _summary = summary;
         _processingStage = null;
-        _lastImportedBytes = Uint8List.fromList(_bytes!);
         _lastImportedFileName = _fileName;
+        _lastImportedFingerprint = workbookFingerprint(_bytes!);
         _lastImportedPreview = _preview;
         _lastImportedSummary = summary;
       });
@@ -339,6 +357,37 @@ class _ExcelImportPageState extends State<ExcelImportPage> {
     }
   }
 
+  void _resetForAnotherFile() {
+    if (_parsing || _importing) return;
+    ++_generation;
+    _service.clearWorkbookCache();
+    for (final controller in _headerControllers.values) {
+      controller.dispose();
+    }
+    _headerControllers.clear();
+    _headerErrors.clear();
+    _headerDirty.clear();
+    setState(() {
+      _bytes = null;
+      _fileName = null;
+      _preview = null;
+      _summary = null;
+      _confirmedInvalidRows = false;
+      _error = null;
+      _processingStage = null;
+      _loadingFile = false;
+      _parsing = false;
+      _importing = false;
+      _loadedInPage = false;
+      _lastImportedFileName = null;
+      _lastImportedFingerprint = null;
+      _lastImportedPreview = null;
+      _lastImportedSummary = null;
+      _workbookFingerprint = null;
+      _workbookFileName = null;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -347,7 +396,10 @@ class _ExcelImportPageState extends State<ExcelImportPage> {
       body: Padding(
         padding: const EdgeInsets.all(16),
         child: _summary != null
-            ? _SuccessView(summary: _summary!)
+            ? _SuccessView(
+                summary: _summary!,
+                onImportAnother: _resetForAnotherFile,
+              )
             : _buildWorkflow(context),
       ),
     );
@@ -495,6 +547,10 @@ class _ExcelImportPageState extends State<ExcelImportPage> {
               ),
             ],
           ),
+          Text(
+            l10n.importHeaderMappingReset,
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
           ExpansionTile(
             initiallyExpanded: false,
             tilePadding: EdgeInsets.zero,
@@ -610,9 +666,10 @@ class _ExcelImportPageState extends State<ExcelImportPage> {
 }
 
 class _SuccessView extends StatelessWidget {
-  const _SuccessView({required this.summary});
+  const _SuccessView({required this.summary, required this.onImportAnother});
 
   final ImportCommitSummary summary;
+  final VoidCallback onImportAnother;
 
   @override
   Widget build(BuildContext context) {
@@ -635,6 +692,12 @@ class _SuccessView extends StatelessWidget {
         Text('${l10n.importUpdatedCards}: ${summary.changedCards}'),
         Text('${l10n.importUnchangedCards}: ${summary.unchangedCards}'),
         Text('${l10n.importMissingCards}: ${summary.notInLatestFile}'),
+        const SizedBox(height: 16),
+        FilledButton.icon(
+          onPressed: onImportAnother,
+          icon: const Icon(Icons.upload_file_outlined),
+          label: Text(l10n.importAnotherFile),
+        ),
       ],
     );
   }

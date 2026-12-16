@@ -401,6 +401,18 @@ abstract class AppLocalizations {
   /// **'Apply'**
   String get importHeaderApply;
 
+  /// No description provided for @importHeaderApplyFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The Header Row could not be applied. The previous valid row was kept.'**
+  String get importHeaderApplyFailed;
+
+  /// No description provided for @importHeaderMappingReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Changing this Header Row clears manual column mappings for this sheet.'**
+  String get importHeaderMappingReset;
+
   /// No description provided for @importHeaderDetected.
   ///
   /// In en, this message translates to:
@@ -526,6 +538,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Import completed'**
   String get importSuccess;
+
+  /// No description provided for @importAnotherFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose another file'**
+  String get importAnotherFile;
 
   /// No description provided for @importNewCards.
   ///
